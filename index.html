@@ -647,6 +647,46 @@ tbody tr.row-selected { background: #eff6ff; }
 .pager-btn.active { background: #306AE0; border-color: #306AE0; color: #FFFFFF; font-weight: 700; }
 .pager-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
+/* 步骤2：队伍制参赛人员（队长单选 + 队员多选下拉） */
+.team-table-wrap { overflow: visible; }
+.team-table-wrap table { border-collapse: separate; border-spacing: 0; }
+.team-captain-select {
+  width: 100%; max-width: 260px; height: 34px; border-radius: 6px;
+  border: 1px solid #DCE1E9; background: #FFFFFF; color: #0F1A30;
+  padding: 0 10px; font-size: 13px; transition: border-color .15s, box-shadow .15s;
+}
+.team-captain-select:focus { border-color: #306AE0; box-shadow: 0 0 0 2px rgba(48,106,224,0.14); outline: none; }
+.team-member-wrap { position: relative; max-width: 300px; }
+.team-member-trigger {
+  width: 100%; min-height: 34px; padding: 4px 28px 4px 10px; border-radius: 6px;
+  border: 1px solid #DCE1E9; background: #FFFFFF; color: #0F1A30; font-size: 13px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px; cursor: pointer;
+  text-align: left; position: relative; transition: border-color .15s, box-shadow .15s;
+}
+.team-member-trigger:hover { border-color: #93B5F8; }
+.team-member-trigger.open { border-color: #306AE0; box-shadow: 0 0 0 2px rgba(48,106,224,0.14); }
+.team-member-trigger.disabled { background: #F8FAFC; cursor: not-allowed; color: #94A3B8; }
+.team-member-placeholder { color: #9AA2B1; font-size: 13px; }
+.team-member-arrow { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 11px; color: #9AA2B1; pointer-events: none; }
+.team-member-tag {
+  display: inline-flex; align-items: center; gap: 4px; background: #EDF3FF; color: #1E40AF;
+  border: 1px solid #C2D6FF; border-radius: 4px; padding: 1px 6px; font-size: 12px; line-height: 1.4;
+}
+.team-member-tag-x { cursor: pointer; color: #64748B; font-weight: 700; margin-left: 2px; }
+.team-member-tag-x:hover { color: #DC2626; }
+.team-member-popover {
+  position: absolute; left: 0; top: calc(100% + 4px); width: 100%; min-width: 240px;
+  background: #FFFFFF; border: 1px solid #DCE1E9; border-radius: 8px;
+  box-shadow: 0 10px 26px rgba(15,26,48,0.14); z-index: 80; padding: 6px 0;
+}
+.team-member-opt {
+  display: flex; align-items: center; gap: 8px; padding: 7px 12px; font-size: 12.5px;
+  color: #0F1A30; cursor: pointer; transition: background .12s;
+}
+.team-member-opt:hover { background: #F5F9FF; }
+.team-member-opt input { margin: 0; }
+.team-member-empty { padding: 10px 12px; font-size: 12px; color: #94A3B8; text-align: center; }
+
 </style>
 </head>
 <body>
@@ -1238,12 +1278,31 @@ function makeStandardSkillQuestions() {
   ];
 }
 
-function getSceneGroups(sc) {
+function getSceneGroupPool(sc) {
   if (sc && Array.isArray(sc.groups) && sc.groups.length) return sc.groups;
-  return ST.groups.filter(g => (sc?.groupIds || []).includes(g.id));
+  return ST.groups;
+}
+function ensureEditableSceneGroups(sc) {
+  if (!Array.isArray(sc.groups) || !sc.groups.length) {
+    sc.groups = ST.groups.map(g => JSON.parse(JSON.stringify(g)));
+    if (!Array.isArray(sc.groupIds)) sc.groupIds = sc.groups.map(g => g.id);
+  } else if (!Array.isArray(sc.groupIds)) {
+    sc.groupIds = sc.groups.map(g => g.id);
+  }
+  return sc.groups;
+}
+function getSceneGroups(sc) {
+  const pool = getSceneGroupPool(sc);
+  if (sc && Array.isArray(sc.groupIds)) {
+    const filtered = pool.filter(g => sc.groupIds.includes(g.id));
+    if (filtered.length || sc.groupIds.length === 0) return filtered;
+  }
+  return pool;
 }
 function findSceneGroup(sc, gid) {
-  return getSceneGroups(sc).find(g => g.id === gid || g.name === gid) || ST.groups.find(g => g.id === gid || g.name === gid) || null;
+  return getSceneGroups(sc).find(g => g.id === gid || g.name === gid)
+    || getSceneGroupPool(sc).find(g => g.id === gid || g.name === gid)
+    || ST.groups.find(g => g.id === gid || g.name === gid) || null;
 }
 function getSkillScoreSum(task) {
   return (task.skillQuestions || []).reduce((s, q) => s + Number(q.score || 0), 0);
@@ -1537,8 +1596,7 @@ const SUBJECT_NAMES = {
 };
 const ROLES = {
   lead: { name: '王敏 · 科目负责人', short: '王' },
-  reviewer: { name: '李建国 · 在线阅卷人', short: '李' },
-  recorder: { name: '陈静 · 专家分录入员', short: '陈' }
+  reviewer: { name: '李建国 · 在线阅卷人', short: '李' }
 };
 const REVIEWERS = ['李建国（专家组）', '周明远（专家组）', '赵海涛（防灾中心）'];
 const REGIONS = ['西南赛区', '华北赛区', '西北赛区', '华东赛区', '全国总决赛'];
@@ -1879,8 +1937,8 @@ function buildInitialState() {
     // 试卷分析两级状态
     analysisListFilter: { q: '', region: '', start: '', end: '' },
     analysisTaskId: 'cmd-2026-done',
-    analysisDim: 'category', // qtype | category | scene | question
-    analysisSubKey: '',
+    analysisTab: 'sc-1', // scene.id | __skill__
+    analysisSubDim: 'question', // qtype | question
     analysisSort: 'asc', // asc | desc
     analysisView: 'chart', // chart | table
 
@@ -1923,13 +1981,16 @@ const SHARED_SUB_KEY = 'eq_cmd_v2_shared_submissions';
 function getCandidateTargetFile() {
   const path = decodeURIComponent(window.location.pathname || '');
   if (/\/index\.html$/i.test(path) || /\/admin\.html$/i.test(path) || path.endsWith('/')) return 'candidate.html';
+  if (/现场指挥调度_管理端\.html$/i.test(path)) return '现场指挥调度_考生端.html';
   return '现场指挥调度_考生端_V2.0_20261211.html';
 }
 
 function syncTaskToSharedExam(task = getTask()) {
   if (!task) return;
   try {
-    ensureTaskRoster(task);
+    const teams = ensureTaskTeams(task);
+    const firstTeam = teams[0];
+    const firstCap = firstTeam ? (firstTeam.candidates || []).find(c => c.id === firstTeam.captainId) : null;
     const payload = {
       version: 'v2.0',
       updatedAt: Date.now(),
@@ -1938,8 +1999,8 @@ function syncTaskToSharedExam(task = getTask()) {
       region: task.region,
       start: task.start,
       end: task.end,
-      candidateName: task.roster?.[0]?.name || '张伟',
-      candidateUnit: task.roster?.[0]?.unit || '四川省地震局',
+      candidateName: firstCap?.name || task.roster?.[0]?.name || '张伟',
+      candidateUnit: firstTeam?.unit || task.roster?.[0]?.unit || '四川省地震局',
       scenes: (task.scenes || []).map(sc => ({
         ...sc,
         resolvedGroups: getSceneGroups(sc)
@@ -2056,16 +2117,21 @@ function jumpToPrototype(filename, newTab = false) {
 
 /* =========================== 全链路模板与样例下载 =========================== */
 function dlRosterTemplate() {
-  downloadXlsx('现场指挥调度_参赛人员导入模板.xlsx', [
+  downloadXlsx('现场指挥调度_参赛队伍导入模板.xlsx', [
     { name: '参赛人员名单', rows: [
-      ['代表单位（必填）', '姓名（必填）', '手机号（必填，不可重复）', '岗位备注（选填）'],
-      ['四川省地震局', '示例队员', '13800138999', '指挥调度岗']
+      ['单位/队伍（必填）', '角色（队长/队员，必填）', '姓名（必填）', '手机号（必填）'],
+      ['四川省地震局', '队长', '张伟', '13800138001'],
+      ['四川省地震局', '队员', '刘洋', '13800138002'],
+      ['四川省地震局', '队员', '陈明', '13800138003'],
+      ['云南省地震局', '队长', '李强', '13800138101'],
+      ['云南省地震局', '队员', '杨磊', '13800138102']
     ]},
     { name: '填写说明', rows: [
       ['字段名', '填写规则说明'],
-      ['代表单位', '须与平台单位名录名称一致，每省局默认配置 4 名参赛人员'],
-      ['姓名', '参赛人员真实姓名，用于生成本场个人答卷与成绩单'],
-      ['手机号', '11 位手机号，同一场次内不可重复，导入时将定位到 Excel 行号校验']
+      ['单位/队伍', '参赛省局或队伍名称，同一单位/队伍自动聚合为一行'],
+      ['角色', '填写「队长」或「队员」，每支队伍仅指定 1 名队长，其余为队员'],
+      ['姓名', '参赛人员真实姓名'],
+      ['手机号', '11 位手机号，导入后自动按「姓名：手机号」格式展示']
     ]}
   ]);
 }
@@ -2117,13 +2183,13 @@ function dlExportEventLib() {
 
 function dlGroupTemplate() {
   downloadXlsx('现场指挥调度_工作组导入模板.xlsx', [{ name: '工作组模板', rows: [
-    ['工作组名称（必填）', '职责说明（必填）', '初始经度', '初始纬度', '专属标准指令（用分号;分隔）'],
-    ['水务工程组', '水库堤坝抢险、城市内涝排水与水利设施抢修', 117.56, 38.99, '立即巡查震区水库大坝渗漏险情;调度移动泵车开展积水排涝']
+    ['工作组名称（必填）', '职责说明（必填）', '专属标准指令（用分号;分隔）'],
+    ['水务工程组', '水库堤坝抢险、城市内涝排水与水利设施抢修', '立即巡查震区水库大坝渗漏险情;调度移动泵车开展积水排涝']
   ]}]);
 }
 function dlGroupSample() {
-  const rows = [['工作组名称', '职责说明', '初始经度', '初始纬度', '专属标准指令（分号分隔）'],
-    ...ST.groups.map(g => [g.name, g.duty, g.lng, g.lat, g.cmds.join(';')])];
+  const rows = [['工作组名称', '职责说明', '专属标准指令（分号分隔）'],
+    ...ST.groups.map(g => [g.name, g.duty, g.cmds.join(';')])];
   downloadXlsx('现场指挥调度_工作组与指令样例.xlsx', [{ name: '工作组与指令库', rows }]);
 }
 
@@ -2566,9 +2632,9 @@ async function handleImportSkillPackage(inp) {
 
 /* =========================== 导航与框架 =========================== */
 function switchRole(role) {
+  if (!ROLES[role]) role = 'lead';
   ST.role = role;
   if (role === 'reviewer') ST.page = 'review-list';
-  else if (role === 'recorder') ST.page = 'entry';
   else ST.page = 'sessions';
   save(); render(); toast(`已切换身份：${ROLES[role].name}`);
 }
@@ -2609,7 +2675,6 @@ function renderShell(contentHtml) {
         <select class="role-select" onchange="switchRole(this.value)" aria-label="切换演示角色">
           <option value="lead" ${ST.role==='lead'?'selected':''}>王敏 · 科目负责人</option>
           <option value="reviewer" ${ST.role==='reviewer'?'selected':''}>李建国 · 在线阅卷人</option>
-          <option value="recorder" ${ST.role==='recorder'?'selected':''}>陈静 · 专家分录入员</option>
         </select>
       </div>
     </div>
@@ -2640,7 +2705,6 @@ function renderShell(contentHtml) {
       <div class="nav-group">
         <div class="nav-group-header"><span class="nav-group-header-left">评分管理</span></div>
         <div class="nav-sub-list">
-          <button class="nav-item ${ST.page==='entry'?'active':''}" onclick="go('entry')">成绩录入</button>
           <button class="nav-item ${isNav('review-list')?'active':''}" onclick="go('review-list')">在线阅卷</button>
         </div>
       </div>
@@ -2699,7 +2763,7 @@ function renderSessionsPage() {
               return `<tr>
                 <td><div style="font-weight:600;color:#0f172a">${esc(t.name)}</div><div style="font-size:12px;color:#64748b">${esc(t.orgMode)} · ${esc(t.advanceMode)}</div></td>
                 <td>${esc(t.region)}</td><td>${esc(t.start)}</td><td>${esc(t.end)}</td>
-                <td>${t.unitIds.length} 家（${ensureTaskRoster(t).length} 人）</td>
+                <td>${ensureTaskTeams(t).length} 支队伍</td>
                 <td>${t.scenes.length} 场景(${evCount}题) + 技能(${(t.skillQuestions||[]).length}题) · <b>${getTaskTotalScore(t)} 分</b></td>
                 <td>${statusPill(t.status)}</td>
                 <td>
@@ -2753,7 +2817,8 @@ function previewTask(id) {
 
 /* =========================== 2. 场景与事件资源库（全套真实导入导出） =========================== */
 function renderLibraryPage() {
-  const tabs = [['events','灾情事件库'],['groups','工作组与指令模板'],['scenes','标准场景库']];
+  if (!['events', 'groups'].includes(ST.libTab)) ST.libTab = 'events';
+  const tabs = [['events','灾情事件库'],['groups','工作组与指令模板']];
   let body = '';
   if (ST.libTab === 'events') {
     const list = ST.eventLib.filter(e => (ST.libCatFilter === '全部' || e.cat === ST.libCatFilter) && (!ST.libSearch || e.title.includes(ST.libSearch) || e.desc.includes(ST.libSearch)));
@@ -2781,7 +2846,7 @@ function renderLibraryPage() {
           <td><button class="btn btn-text" onclick="openLibEventModal('${e.id}')">编辑</button><button class="btn btn-text danger" onclick="ST.eventLib=ST.eventLib.filter(x=>x.id!=='${e.id}');save();render();toast('已删除')">删除</button></td>
         </tr>`).join('')}</tbody>
       </table></div></div>`;
-  } else if (ST.libTab === 'groups') {
+  } else {
     body = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -2789,33 +2854,24 @@ function renderLibraryPage() {
           <button class="btn btn-outline btn-sm" onclick="dlGroupSample()">↓ 下载工作组样例 (.xlsx)</button>
           <button class="btn btn-outline btn-sm" onclick="dlGroupSample()">↑ 导出当前工作组 (.xlsx)</button>
         </div>
-        <button class="btn btn-primary btn-sm" onclick="openImportGroupModal()">批量导入工作组</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-soft btn-sm" onclick="openImportGroupModal()">批量导入工作组</button>
+          <button class="btn btn-primary btn-sm" onclick="openLibGroupModal()">+ 新增工作组</button>
+        </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px">
         ${ST.groups.map(g => `<div class="card card-pad">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <strong style="font-size:15px">${esc(g.name)}</strong><span class="pill pill-blue">${g.lng}°E, ${g.lat}°N</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+            <strong style="font-size:15px">${esc(g.name)}</strong>
+            <div style="display:flex;gap:4px">
+              <button class="btn btn-text" style="height:26px;font-size:12px" onclick="openLibGroupModal('${g.id}')">编辑</button>
+              ${ST.groups.length > 1 ? `<button class="btn btn-text danger" style="height:26px;font-size:12px" onclick="deleteLibGroup('${g.id}')">删除</button>` : ''}
+            </div>
           </div>
           <div style="font-size:13px;color:#475569;margin-bottom:10px">${esc(g.duty)}</div>
           <div style="background:#f8fafc;border-radius:6px;padding:10px 12px;font-size:12px;color:#334155">
-            <div style="font-weight:600;margin-bottom:4px;color:#1d4ed8">专属标准指令库（${g.cmds.length} 条）：</div>
-            ${g.cmds.map((c,i) => `<div style="margin:2px 0">${String.fromCharCode(65+i)}. ${esc(c)}</div>`).join('')}
-          </div>
-        </div>`).join('')}
-      </div>`;
-  } else {
-    const stdScenes = makeStandardScenes();
-    body = `
-      <div class="notice">标准场景库支持整套场景包导出（含场景 JSON、时序事件表 .xlsx 与工作组布防 .csv），便于离线审校与复用。</div>
-      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:16px">
-        ${stdScenes.map((sc, i) => `<div class="card card-pad">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <strong style="font-size:16px">${esc(sc.name)}</strong><span class="pill pill-orange">M${sc.quake.mag} · ${sc.quake.depth}km</span>
-          </div>
-          <p style="font-size:13px;color:#475569;margin-bottom:12px">${esc(sc.quake.desc)}</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-primary btn-sm" onclick="useSceneToNewTask(${i})">基于此场景新建场次</button>
-            <button class="btn btn-outline btn-sm" onclick="dlSceneSampleZip(makeStandardScenes()[${i}])">↓ 下载场景样例包 (.zip)</button>
+            <div style="font-weight:600;margin-bottom:4px;color:#1d4ed8">专属标准指令库（${(g.cmds||[]).length} 条）：</div>
+            ${(g.cmds||[]).map((c,i) => `<div style="margin:2px 0">${String.fromCharCode(65+i)}. ${esc(c)}</div>`).join('')}
           </div>
         </div>`).join('')}
       </div>`;
@@ -2884,6 +2940,61 @@ function commitImportEvents() {
   save(); closeModal(); render(); toast(`成功导入 ${valid.length} 条标准事件至事件库`);
 }
 
+let _libGrpDraft = null;
+function openLibGroupModal(gid = '') {
+  const existing = gid ? ST.groups.find(x => x.id === gid) : null;
+  _libGrpDraft = existing
+    ? { id: existing.id, name: existing.name, duty: existing.duty, cmds: [...(existing.cmds || [''])] }
+    : { id: '', name: '', duty: '', cmds: [''] };
+  if (!_libGrpDraft.cmds.length) _libGrpDraft.cmds = [''];
+  renderLibGroupModal(!!existing);
+}
+function renderLibGroupModal(isEdit) {
+  const d = _libGrpDraft;
+  openModal(isEdit ? '编辑工作组模板' : '新增工作组模板', `
+    <div class="form-grid">
+      <div class="field full"><label>工作组名称<span class="req">*</span></label>
+        <input class="input" placeholder="如：通信保障组" value="${esc(d.name)}" oninput="_libGrpDraft.name=this.value">
+      </div>
+      <div class="field full"><label>主要职责<span class="req">*</span></label>
+        <textarea class="textarea" style="min-height:64px" placeholder="请输入该工作组承担的核心职责" oninput="_libGrpDraft.duty=this.value">${esc(d.duty)}</textarea>
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong style="font-size:13px;color:#0F1A30">专属标准指令库（${d.cmds.length} 条）</strong>
+        <button class="btn btn-soft btn-sm" onclick="_libGrpDraft.cmds.push('');renderLibGroupModal(${isEdit})">+ 添加指令</button>
+      </div>
+      ${d.cmds.map((c, idx) => `
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span class="pill pill-blue">${String.fromCharCode(65 + idx)}</span>
+          <input class="input" style="flex:1" placeholder="请输入专属标准指令内容..." value="${esc(c)}" oninput="_libGrpDraft.cmds[${idx}]=this.value">
+          ${d.cmds.length > 1 ? `<button class="btn btn-text danger" onclick="_libGrpDraft.cmds.splice(${idx},1);renderLibGroupModal(${isEdit})">删除</button>` : ''}
+        </div>`).join('')}
+    </div>`,
+    `<button class="btn btn-outline" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="commitLibGroup(${isEdit})">保存工作组</button>`, 'wide');
+}
+function commitLibGroup(isEdit) {
+  const name = (_libGrpDraft.name || '').trim();
+  const duty = (_libGrpDraft.duty || '').trim();
+  const cmds = (_libGrpDraft.cmds || []).map(s => s.trim()).filter(Boolean);
+  if (!name || !duty) return toast('请填写工作组名称与主要职责');
+  if (!cmds.length) return toast('请至少填写 1 条专属标准指令');
+  if (isEdit) {
+    const g = ST.groups.find(x => x.id === _libGrpDraft.id);
+    if (g) Object.assign(g, { name, duty, cmds });
+  } else {
+    const idx = ST.groups.length;
+    ST.groups.push({ id: 'g-' + Date.now(), name, duty, lng: 117.50, lat: 39.02, x: 30 + (idx * 11) % 48, y: 30 + (idx * 9) % 40, cmds });
+  }
+  save(); closeModal(); render(); toast(isEdit ? '已更新工作组模板' : '已新增工作组模板');
+}
+function deleteLibGroup(gid) {
+  if (ST.groups.length <= 1) return toast('至少需保留 1 个工作组模板');
+  ST.groups = ST.groups.filter(x => x.id !== gid);
+  save(); render(); toast('已删除工作组模板');
+}
+
 let _importGrpPreview = [];
 function openImportGroupModal() {
   _importGrpPreview = [];
@@ -2895,7 +3006,7 @@ function openImportGroupModal() {
     <label class="upload-drop">
       <input type="file" accept=".xlsx,.csv" onchange="handleImportGroupFile(this)">
       <div style="font-weight:700;color:var(--primary);margin-bottom:4px">点击选择 .xlsx / .csv 工作组文件</div>
-      <div style="font-size:12px;color:#64748b">自动解析工作组名称、职责、初始经纬度与专属指令列表</div>
+      <div style="font-size:12px;color:#64748b">自动解析工作组名称、职责与专属标准指令列表</div>
     </label>
     <div id="imp-grp-result"></div>`,
     `<button class="btn btn-outline" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="commitImportGroups()">确认导入工作组</button>`);
@@ -2904,10 +3015,13 @@ async function handleImportGroupFile(inp) {
   const f = inp.files[0]; if (!f) return;
   try {
     const rows = (await parseUploadedTable(f)).slice(1).filter(r => r.some(Boolean));
-    _importGrpPreview = rows.map((r, i) => ({
-      rowNo: i + 2, name: r[0] || '', duty: r[1] || '', lng: Number(r[2]) || 117.50, lat: Number(r[3]) || 39.02,
-      cmds: (r[4] || '执行现场先期应急处置').split(/[;；]/).map(s=>s.trim()).filter(Boolean), ok: !!(r[0] && r[1])
-    }));
+    _importGrpPreview = rows.map((r, i) => {
+      const cmdRaw = r.length >= 5 ? (r[4] || '') : (r[2] || '');
+      return {
+        rowNo: i + 2, name: r[0] || '', duty: r[1] || '', lng: 117.50, lat: 39.02,
+        cmds: (cmdRaw || '执行现场先期应急处置').split(/[;；]/).map(s=>s.trim()).filter(Boolean), ok: !!(r[0] && r[1])
+      };
+    });
     document.getElementById('imp-grp-result').innerHTML = `
       <div class="notice success">解析「${esc(f.name)}」共 ${_importGrpPreview.length} 个工作组。</div>
       <table><thead><tr><th>行号</th><th>工作组</th><th>职责</th><th>指令数</th><th>校验</th></tr></thead>
@@ -2963,32 +3077,101 @@ function renderWizardPage() {
 }
 
 
-function ensureTaskRoster(t) {
-  if (!Array.isArray(t.roster)) {
-    const list = [];
-    (t.unitIds || []).forEach(uid => {
-      const u = ST.units.find(x => x.id === uid);
-      (u?.people || []).forEach(p => {
-        list.push({ id: p.id, name: p.name, unit: u.name, phone: p.phone });
+const DEFAULT_TEAM_PRESETS = [
+  { unit: '四川省地震局', candidates: [
+    { id: 'SC-1', name: '张伟', phone: '13800138001' }, { id: 'SC-2', name: '刘洋', phone: '13800138002' },
+    { id: 'SC-3', name: '陈明', phone: '13800138003' }, { id: 'SC-4', name: '周敏', phone: '13800138004' }
+  ]},
+  { unit: '云南省地震局', candidates: [
+    { id: 'YN-1', name: '李强', phone: '13800138101' }, { id: 'YN-2', name: '杨磊', phone: '13800138102' },
+    { id: 'YN-3', name: '赵芳', phone: '13800138103' }, { id: 'YN-4', name: '孙涛', phone: '13800138104' }
+  ]},
+  { unit: '河北省地震局', candidates: [
+    { id: 'HB-1', name: '王勇', phone: '13800138201' }, { id: 'HB-2', name: '高翔', phone: '13800138202' },
+    { id: 'HB-3', name: '林雪', phone: '13800138203' }, { id: 'HB-4', name: '马超', phone: '13800138204' }
+  ]},
+  { unit: '山东省地震局', candidates: [
+    { id: 'SD-1', name: '徐峰', phone: '13800138301' }, { id: 'SD-2', name: '吴迪', phone: '13800138302' },
+    { id: 'SD-3', name: '郑华', phone: '13800138303' }, { id: 'SD-4', name: '何俊', phone: '13800138304' }
+  ]},
+  { unit: '重庆市地震局', candidates: [
+    { id: 'CQ-1', name: '陈建国', phone: '13800001001' }, { id: 'CQ-2', name: '黄志远', phone: '13800001002' },
+    { id: 'CQ-3', name: '罗思琪', phone: '13800001003' }
+  ]},
+  { unit: '陕西省地震局', candidates: [
+    { id: 'SX-1', name: '王志强', phone: '13800001011' }, { id: 'SX-2', name: '冯晓晨', phone: '13800001012' },
+    { id: 'SX-3', name: '郭鹏飞', phone: '13800001013' }
+  ]},
+  { unit: '甘肃省地震局', candidates: [
+    { id: 'GS-1', name: '赵海明', phone: '13800001021' }, { id: 'GS-2', name: '魏东升', phone: '13800001022' },
+    { id: 'GS-3', name: '韩雪梅', phone: '13800001023' }
+  ]}
+];
+
+function ensureTaskTeams(t) {
+  if (!Array.isArray(t.teams)) {
+    const byUnit = new Map();
+    if (Array.isArray(t.roster) && t.roster.length) {
+      t.roster.forEach(p => {
+        const un = (p.unit || '').trim() || '未分组队伍';
+        if (!byUnit.has(un)) byUnit.set(un, []);
+        byUnit.get(un).push({ id: p.id, name: p.name, phone: p.phone });
       });
-    });
-    t.roster = list;
+    } else {
+      (t.unitIds || []).forEach(uid => {
+        const u = ST.units.find(x => x.id === uid);
+        if (u) byUnit.set(u.name, (u.people || []).map(p => ({ id: p.id, name: p.name, phone: p.phone })));
+      });
+    }
+    const teams = [];
+    let idx = 0;
+    for (const [unit, cands] of byUnit.entries()) {
+      teams.push({
+        id: 'tm-' + (++idx) + '-' + Date.now().toString(36),
+        unit,
+        candidates: cands,
+        captainId: cands[0]?.id || '',
+        memberIds: []
+      });
+    }
+    t.teams = teams;
+    syncRosterFromTeams(t);
   }
+  return t.teams;
+}
+
+function syncRosterFromTeams(t) {
+  const teams = t.teams || [];
+  const roster = [];
+  const unitIds = [];
+  teams.forEach(tm => {
+    const cands = tm.candidates || [];
+    const cap = cands.find(c => c.id === tm.captainId);
+    if (cap) roster.push({ id: cap.id, name: cap.name, unit: tm.unit, phone: cap.phone, role: '队长' });
+    (tm.memberIds || []).forEach(mid => {
+      if (mid === tm.captainId) return;
+      const m = cands.find(c => c.id === mid);
+      if (m) roster.push({ id: m.id, name: m.name, unit: tm.unit, phone: m.phone, role: '队员' });
+    });
+    let u = ST.units.find(x => x.name === tm.unit);
+    if (!u) {
+      u = { id: 'U' + Date.now().toString(36) + Math.random().toString(16).slice(2, 4), name: tm.unit, people: cands.map(c => ({ ...c })) };
+      ST.units.push(u);
+    }
+    if (!unitIds.includes(u.id)) unitIds.push(u.id);
+  });
+  t.roster = roster;
+  t.unitIds = unitIds;
+}
+
+function ensureTaskRoster(t) {
+  ensureTaskTeams(t);
+  if (!Array.isArray(t.roster)) syncRosterFromTeams(t);
   return t.roster;
 }
 
 function syncUnitIdsFromRoster(t) {
-  const unitNames = [...new Set((t.roster || []).map(p => p.unit).filter(Boolean))];
-  const ids = [];
-  unitNames.forEach(un => {
-    let u = ST.units.find(x => x.name === un);
-    if (!u) {
-      u = { id: 'U' + Date.now() + Math.random().toString(16).slice(2, 4), name: un, people: [] };
-      ST.units.push(u);
-    }
-    ids.push(u.id);
-  });
-  t.unitIds = ids;
+  syncRosterFromTeams(t);
 }
 
 /* =========================== 步骤 1：基本信息（1:1 极简3项） =========================== */
@@ -3024,25 +3207,18 @@ function renderStepBase(t, ed) {
   </div>`;
 }
 
-/* =========================== 步骤 2：参赛人员（1:1 极简列表+直接拖拽上传） =========================== */
-function renderStepRoster(t, ed) {
-  const all = ensureTaskRoster(t);
-  if (!ST.rosterSearch) ST.rosterSearch = '';
-  if (!ST.rosterUnitFilter) ST.rosterUnitFilter = '';
-  if (!ST.rosterPage) ST.rosterPage = 1;
-  if (!Array.isArray(ST.rosterCheckedIds)) ST.rosterCheckedIds = [];
+/* =========================== 步骤 2：参赛人员（按单位/队伍 · 队长 + 队员配置） =========================== */
+let _openMemberDropdownId = '';
+document.addEventListener('click', (e) => {
+  if (_openMemberDropdownId && !e.target.closest('.team-member-wrap')) {
+    _openMemberDropdownId = '';
+    render();
+  }
+});
 
-  const unitsPool = [...new Set(all.map(p => p.unit).filter(Boolean))];
-  const filtered = all.filter(p =>
-    (!ST.rosterSearch || p.name.includes(ST.rosterSearch) || p.phone.includes(ST.rosterSearch) || p.unit.includes(ST.rosterSearch)) &&
-    (!ST.rosterUnitFilter || p.unit === ST.rosterUnitFilter)
-  );
-  const pageSize = 10;
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  if (ST.rosterPage > totalPages) ST.rosterPage = totalPages;
-  const startIdx = (ST.rosterPage - 1) * pageSize;
-  const pageRows = filtered.slice(startIdx, startIdx + pageSize);
-  const allPageChecked = pageRows.length > 0 && pageRows.every(p => ST.rosterCheckedIds.includes(p.id));
+function renderStepRoster(t, ed) {
+  const teams = ensureTaskTeams(t);
+  const dis = ed ? '' : 'disabled';
 
   return `<div class="roster-card">
     <div class="roster-head">
@@ -3060,112 +3236,165 @@ function renderStepRoster(t, ed) {
       <div style="font-size:12px;color:#9AA2B1;margin-top:4px">支持 .xlsx / .xls / .csv，单个文件不超过 50MB</div>
     </label>` : ''}
 
-    <div class="roster-toolbar">
-      <input class="input" style="width:210px" placeholder="🔍 搜索参赛人员" value="${esc(ST.rosterSearch)}" oninput="ST.rosterSearch=this.value;ST.rosterPage=1;render()">
-      <select class="select" style="min-width:160px" onchange="ST.rosterUnitFilter=this.value;ST.rosterPage=1;render()">
-        <option value="">代表省局：全部</option>
-        ${unitsPool.map(u => `<option value="${esc(u)}" ${ST.rosterUnitFilter===u?'selected':''}>${esc(u)}</option>`).join('')}
-      </select>
-      <button class="btn btn-text" onclick="ST.rosterSearch='';ST.rosterUnitFilter='';ST.rosterPage=1;render()">↺ 重置</button>
-      ${ed && ST.rosterCheckedIds.length ? `<button class="btn btn-danger-outline btn-sm" style="margin-left:auto" onclick="batchDeleteRoster()">删除已选 (${ST.rosterCheckedIds.length})</button>` : ''}
-    </div>
-
-    <div class="table-wrap"><table>
+    <div class="table-wrap team-table-wrap"><table>
       <thead><tr>
-        <th style="width:44px"><input type="checkbox" ${allPageChecked?'checked':''} onchange="toggleAllRosterPage(this.checked)"></th>
-        <th>姓名</th><th>代表省局</th><th>手机号</th><th style="width:96px">操作</th>
+        <th style="width:26%">单位/队伍</th>
+        <th style="width:32%">队长</th>
+        <th style="width:32%">队员</th>
+        <th style="width:10%">操作</th>
       </tr></thead>
       <tbody>
-        ${pageRows.map(p => {
-          const chk = ST.rosterCheckedIds.includes(p.id);
-          return `<tr class="${chk?'row-selected':''}">
-            <td><input type="checkbox" ${chk?'checked':''} onchange="toggleRosterRowCheck('${p.id}')"></td>
-            <td style="font-weight:500">${esc(p.name)}</td>
-            <td>${esc(p.unit)}</td>
-            <td>${esc(p.phone)}</td>
-            <td>${ed ? `<button class="btn btn-text danger" onclick="removeRosterPerson('${p.id}')">🗑 删除</button>` : '—'}</td>
+        ${teams.map((tm, ti) => {
+          const cands = tm.candidates || [];
+          const memberOptions = cands.filter(c => c.id !== tm.captainId);
+          const selectedMembers = memberOptions.filter(c => (tm.memberIds || []).includes(c.id));
+          const isOpen = _openMemberDropdownId === tm.id;
+          return `<tr>
+            <td style="font-weight:500;color:#0F1A30">${esc(tm.unit)}</td>
+            <td>
+              <select class="team-captain-select" ${dis} onchange="setTeamCaptain(${ti}, this.value)">
+                <option value="">请选择队长</option>
+                ${cands.map(c => `<option value="${esc(c.id)}" ${tm.captainId===c.id?'selected':''}>${esc(c.name)}：${esc(c.phone)}</option>`).join('')}
+              </select>
+            </td>
+            <td>
+              <div class="team-member-wrap">
+                <div class="team-member-trigger ${isOpen?'open':''} ${!ed?'disabled':''}" onclick="${ed?`toggleMemberDropdown('${tm.id}', event)`:''}">
+                  ${selectedMembers.length
+                    ? selectedMembers.map(m => `<span class="team-member-tag">${esc(m.name)}${ed?`<span class="team-member-tag-x" onclick="event.stopPropagation();toggleTeamMember(${ti},'${esc(m.id)}')">×</span>`:''}</span>`).join('')
+                    : `<span class="team-member-placeholder">请选择</span>`}
+                  <span class="team-member-arrow">⌄</span>
+                </div>
+                ${isOpen ? `<div class="team-member-popover" onclick="event.stopPropagation()">
+                  ${memberOptions.length ? memberOptions.map(m => {
+                    const checked = (tm.memberIds || []).includes(m.id);
+                    return `<label class="team-member-opt">
+                      <input type="checkbox" ${checked?'checked':''} onchange="toggleTeamMember(${ti}, '${esc(m.id)}')">
+                      <span>${esc(m.name)}：${esc(m.phone)}</span>
+                    </label>`;
+                  }).join('') : `<div class="team-member-empty">当前单位暂无其他可选队员，请点击「添加人员」补充</div>`}
+                </div>` : ''}
+              </div>
+            </td>
+            <td>${ed ? `<button class="btn btn-text danger" onclick="removeRosterTeam(${ti})">🗑 删除</button>` : '—'}</td>
           </tr>`;
-        }).join('') || `<tr><td colspan="5" class="empty-cell">暂无参赛人员，请点击上方「添加人员」或批量上传名单</td></tr>`}
+        }).join('') || `<tr><td colspan="4" class="empty-cell">暂无参赛队伍，请点击上方「添加人员」或批量上传名单</td></tr>`}
       </tbody>
     </table></div>
-
-    <div class="roster-pager">
-      <span>共 ${filtered.length} 条</span>
-      <button class="pager-btn" ${ST.rosterPage<=1?'disabled':''} onclick="ST.rosterPage--;render()">‹</button>
-      ${Array.from({length: totalPages}, (_, i) => i + 1).map(pn => `<button class="pager-btn ${pn===ST.rosterPage?'active':''}" onclick="ST.rosterPage=${pn};render()">${pn}</button>`).join('')}
-      <button class="pager-btn" ${ST.rosterPage>=totalPages?'disabled':''} onclick="ST.rosterPage++;render()">›</button>
-      <span style="margin-left:6px;padding:3px 8px;border:1px solid #E2E8F0;border-radius:4px;background:#fff">10条/页</span>
-    </div>
   </div>`;
 }
 
-function toggleRosterRowCheck(pid) {
-  ST.rosterCheckedIds = ST.rosterCheckedIds.includes(pid) ? ST.rosterCheckedIds.filter(x => x !== pid) : [...ST.rosterCheckedIds, pid];
+function setTeamCaptain(ti, cid) {
+  const t = getTask(), teams = ensureTaskTeams(t), tm = teams[ti];
+  if (!tm) return;
+  tm.captainId = cid;
+  tm.memberIds = (tm.memberIds || []).filter(id => id !== cid);
+  syncRosterFromTeams(t);
+  save(); render();
+}
+function toggleMemberDropdown(tid, ev) {
+  if (ev) ev.stopPropagation();
+  _openMemberDropdownId = _openMemberDropdownId === tid ? '' : tid;
   render();
 }
-function toggleAllRosterPage(on) {
-  const t = getTask(), all = ensureTaskRoster(t);
-  const filtered = all.filter(p =>
-    (!ST.rosterSearch || p.name.includes(ST.rosterSearch) || p.phone.includes(ST.rosterSearch) || p.unit.includes(ST.rosterSearch)) &&
-    (!ST.rosterUnitFilter || p.unit === ST.rosterUnitFilter)
-  );
-  const pageRows = filtered.slice((ST.rosterPage - 1) * 10, ST.rosterPage * 10);
-  const ids = pageRows.map(p => p.id);
-  ST.rosterCheckedIds = on ? [...new Set([...ST.rosterCheckedIds, ...ids])] : ST.rosterCheckedIds.filter(x => !ids.includes(x));
-  render();
+function toggleTeamMember(ti, mid) {
+  const t = getTask(), teams = ensureTaskTeams(t), tm = teams[ti];
+  if (!tm) return;
+  tm.memberIds = Array.isArray(tm.memberIds) ? tm.memberIds : [];
+  tm.memberIds = tm.memberIds.includes(mid) ? tm.memberIds.filter(x => x !== mid) : [...tm.memberIds, mid];
+  syncRosterFromTeams(t);
+  save(); render();
 }
-function removeRosterPerson(pid) {
-  const t = getTask();
-  t.roster = ensureTaskRoster(t).filter(p => p.id !== pid);
-  ST.rosterCheckedIds = ST.rosterCheckedIds.filter(x => x !== pid);
-  syncUnitIdsFromRoster(t);
-  save(); render(); toast('已删除该参赛人员');
-}
-function batchDeleteRoster() {
-  const t = getTask(), del = new Set(ST.rosterCheckedIds);
-  t.roster = ensureTaskRoster(t).filter(p => !del.has(p.id));
-  ST.rosterCheckedIds = [];
-  syncUnitIdsFromRoster(t);
-  save(); render(); toast(`已批量删除 ${del.size} 名参赛人员`);
+function removeRosterTeam(ti) {
+  const t = getTask(), teams = ensureTaskTeams(t);
+  const removed = teams.splice(ti, 1)[0];
+  if (_openMemberDropdownId === removed?.id) _openMemberDropdownId = '';
+  syncRosterFromTeams(t);
+  save(); render(); toast(`已删除参赛队伍：${removed?.unit || ''}`);
 }
 function openAddPersonModal() {
-  openModal('添加参赛人员', `
+  const t = getTask(), teams = ensureTaskTeams(t);
+  const existingUnits = [...new Set([...teams.map(x => x.unit), ...DEFAULT_TEAM_PRESETS.map(x => x.unit)])];
+  openModal('添加参赛人员 / 队伍', `
     <div class="form-grid">
-      <div class="field"><label>姓名<span class="req">*</span></label><input id="ap-name" class="input" placeholder="请输入参赛人员姓名"></div>
-      <div class="field"><label>代表省局<span class="req">*</span></label><input id="ap-unit" class="input" placeholder="如：四川省地震局" value="四川省地震局"></div>
+      <div class="field full"><label>单位/队伍<span class="req">*</span></label>
+        <input id="ap-unit" class="input" list="ap-unit-list" placeholder="选择已有单位或输入新单位/队伍名称" value="${esc(teams[0]?.unit || '重庆市地震局')}">
+        <datalist id="ap-unit-list">${existingUnits.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
+      </div>
+      <div class="field"><label>队伍角色<span class="req">*</span></label>
+        <select id="ap-role" class="select">
+          <option value="captain">队长</option>
+          <option value="member">队员</option>
+        </select>
+      </div>
+      <div class="field"><label>姓名<span class="req">*</span></label><input id="ap-name" class="input" placeholder="请输入姓名"></div>
       <div class="field full"><label>手机号<span class="req">*</span></label><input id="ap-phone" class="input" placeholder="请输入 11 位手机号"></div>
     </div>`,
     `<button class="btn btn-outline" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="commitAddPerson()">确认添加</button>`, 'narrow');
 }
 function commitAddPerson() {
-  const name = document.getElementById('ap-name').value.trim();
   const unit = document.getElementById('ap-unit').value.trim();
+  const role = document.getElementById('ap-role').value;
+  const name = document.getElementById('ap-name').value.trim();
   const phone = document.getElementById('ap-phone').value.trim();
-  if (!name || !unit || !phone) return toast('请完整填写姓名、代表省局和手机号');
-  const t = getTask(), list = ensureTaskRoster(t);
-  if (list.some(p => p.phone === phone)) return toast('该手机号已存在，不可重复添加');
-  list.unshift({ id: 'P-' + Date.now(), name, unit, phone });
-  syncUnitIdsFromRoster(t);
-  save(); closeModal(); render(); toast(`已添加参赛人员：${name}`);
+  if (!unit || !name || !phone) return toast('请完整填写单位/队伍、姓名与手机号');
+  const t = getTask(), teams = ensureTaskTeams(t);
+  let tm = teams.find(x => x.unit === unit);
+  const pid = 'P-' + Date.now();
+  const person = { id: pid, name, phone };
+  if (!tm) {
+    const preset = DEFAULT_TEAM_PRESETS.find(x => x.unit === unit);
+    const cands = [person, ...(preset ? preset.candidates.filter(c => c.phone !== phone).map(c => ({ ...c })) : [])];
+    tm = { id: 'tm-' + Date.now(), unit, candidates: cands, captainId: role === 'captain' ? pid : (cands[1]?.id || pid), memberIds: role === 'member' ? [pid] : [] };
+    teams.push(tm);
+  } else {
+    if ((tm.candidates || []).some(c => c.phone === phone)) return toast('该单位中已存在相同手机号人员');
+    tm.candidates.push(person);
+    if (role === 'captain') {
+      tm.captainId = pid;
+      tm.memberIds = (tm.memberIds || []).filter(x => x !== pid);
+    } else {
+      tm.memberIds = [...new Set([...(tm.memberIds || []), pid])];
+    }
+  }
+  syncRosterFromTeams(t);
+  save(); closeModal(); render(); toast(`已添加${role==='captain'?'队长':'队员'}：${name}（${unit}）`);
 }
 async function handleDirectRosterUpload(inp) {
   const f = inp.files && inp.files[0];
   if (!f) return;
   try {
     const rows = (await parseUploadedTable(f)).slice(1).filter(r => r.some(Boolean));
-    const t = getTask(), list = ensureTaskRoster(t);
-    const seen = new Set(list.map(p => p.phone));
+    const t = getTask(), teams = ensureTaskTeams(t);
     let added = 0, skipped = 0;
     rows.forEach((r, idx) => {
-      const unit = (r[0] || '').trim(), name = (r[1] || '').trim(), phone = (r[2] || '').trim();
-      if (!unit || !name || !phone || seen.has(phone)) { skipped++; return; }
-      seen.add(phone);
-      list.push({ id: 'P-' + Date.now() + '-' + idx, name, unit, phone });
+      const unit = (r[0] || '').trim();
+      let role = '', name = '', phone = '';
+      if (['队长', '队员'].includes((r[1] || '').trim())) {
+        role = (r[1] || '').trim(); name = (r[2] || '').trim(); phone = (r[3] || '').trim();
+      } else {
+        name = (r[1] || '').trim(); phone = (r[2] || '').trim(); role = '自动';
+      }
+      if (!unit || !name || !phone) { skipped++; return; }
+      let tm = teams.find(x => x.unit === unit);
+      if (!tm) {
+        tm = { id: 'tm-' + Date.now() + '-' + idx, unit, candidates: [], captainId: '', memberIds: [] };
+        teams.push(tm);
+      }
+      if (tm.candidates.some(c => c.phone === phone)) { skipped++; return; }
+      const pid = 'P-' + Date.now() + '-' + idx;
+      tm.candidates.push({ id: pid, name, phone });
+      if (role === '队长' || !tm.captainId) {
+        tm.captainId = pid;
+        tm.memberIds = tm.memberIds.filter(x => x !== pid);
+      } else {
+        tm.memberIds.push(pid);
+      }
       added++;
     });
-    syncUnitIdsFromRoster(t);
+    syncRosterFromTeams(t);
     save(); render();
-    toast(`批量导入完成：新增 ${added} 人${skipped ? `，跳过重复/空行 ${skipped} 条` : ''}`);
+    toast(`批量导入完成：新增 ${added} 人（共 ${teams.length} 支队伍）${skipped ? `，跳过重复/空行 ${skipped} 条` : ''}`);
   } catch (e) {
     toast('名单解析失败：' + e.message);
   } finally {
@@ -3244,24 +3473,29 @@ function renderStepScenes(t, ed) {
       </div>`;
   } else if (ST.sceneSubTab === 'groups') {
     const dis = ed ? '' : 'disabled';
-    const hasCustomGroups = Array.isArray(sc.groups) && sc.groups.length > 0;
-    const pool = hasCustomGroups ? sc.groups : ST.groups;
+    const pool = getSceneGroupPool(sc);
+    if (!Array.isArray(sc.groupIds)) sc.groupIds = pool.map(g => g.id);
     subHtml = `<div style="display:grid;grid-template-columns:1.15fr 0.85fr;gap:18px">
       <div>
-        <div style="font-size:13px;color:#64748b;margin-bottom:10px">
-          ${hasCustomGroups
-            ? `本场景已通过配置包解析 <b>${sc.groups.length}</b> 个专属工作组（含独立标准指令库）：`
-            : `勾选本场景可供考生调度的应急工作组（已选 <b>${sc.groupIds.length}</b> 组）：`}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
+          <div style="font-size:13px;color:#64748b">
+            勾选本场景可供考生调度的应急工作组（已启用 <b>${scGroups.length}</b> / ${pool.length} 组）：
+          </div>
+          ${ed ? `<button class="btn btn-primary btn-sm" onclick="openSceneGroupModal()">+ 新增工作组</button>` : ''}
         </div>
         ${pool.map(g => {
-          const on = hasCustomGroups ? true : sc.groupIds.includes(g.id);
+          const on = sc.groupIds.includes(g.id);
           return `<div style="border:1px solid ${on?'#C2D6FF':'#EBECED'};background:${on?'#F5F9FF':'#fff'};border-radius:8px;padding:10px 12px;margin-bottom:8px">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-              <label style="display:flex;align-items:flex-start;gap:9px;cursor:${(!hasCustomGroups&&ed)?'pointer':'default'};flex:1">
-                ${!hasCustomGroups ? `<input type="checkbox" style="margin-top:3px" ${on?'checked':''} ${dis} onchange="toggleSceneGroup('${g.id}')">` : `<span class="pill pill-blue">${esc(g.id)}</span>`}
+              <label style="display:flex;align-items:flex-start;gap:9px;cursor:${ed?'pointer':'default'};flex:1">
+                <input type="checkbox" style="margin-top:3px" ${on?'checked':''} ${dis} onchange="toggleSceneGroup('${g.id}')">
                 <div><div style="font-weight:700;font-size:13px">${esc(g.name)}</div><div style="font-size:12px;color:#64748b">${esc(g.duty)}</div></div>
               </label>
-              <span class="pill pill-gray">${g.lng}°E, ${g.lat}°N</span>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+                <span class="pill pill-gray">${g.lng}°E, ${g.lat}°N</span>
+                ${ed ? `<button class="btn btn-text" style="height:24px;font-size:12px;padding:0 6px" onclick="openSceneGroupModal('${g.id}')">编辑</button>` : ''}
+                ${ed && pool.length > 1 ? `<button class="btn btn-text danger" style="height:24px;font-size:12px;padding:0 6px" onclick="deleteSceneGroup('${g.id}')">删除</button>` : ''}
+              </div>
             </div>
             ${g.cmds && g.cmds.length ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #DDE3EC;font-size:11.5px;color:#3F4859">专属指令：${g.cmds.map(c=>esc(c)).join('；')}</div>` : ''}
           </div>`;
@@ -3482,8 +3716,83 @@ function pickSceneEpicenter(e) {
 }
 function toggleSceneGroup(gid) {
   const sc = curScene();
+  if (!Array.isArray(sc.groupIds)) sc.groupIds = getSceneGroupPool(sc).map(g => g.id);
   sc.groupIds = sc.groupIds.includes(gid) ? sc.groupIds.filter(x => x !== gid) : [...sc.groupIds, gid];
   save(); render();
+}
+
+let _scGrpDraft = null;
+function openSceneGroupModal(gid = '') {
+  const sc = curScene();
+  const pool = getSceneGroupPool(sc);
+  const existing = gid ? pool.find(x => x.id === gid) : null;
+  _scGrpDraft = existing
+    ? { id: existing.id, name: existing.name, duty: existing.duty, lng: existing.lng, lat: existing.lat, cmds: [...(existing.cmds || [''])] }
+    : { id: '', name: '', duty: '', lng: Number(((sc.quake?.lng || 117.52) + 0.03).toFixed(2)), lat: Number(((sc.quake?.lat || 39.01) + 0.02).toFixed(2)), cmds: [''] };
+  if (!_scGrpDraft.cmds.length) _scGrpDraft.cmds = [''];
+  renderSceneGroupModal(!!existing);
+}
+function renderSceneGroupModal(isEdit) {
+  const d = _scGrpDraft;
+  openModal(isEdit ? '编辑本场景工作组' : '新增本场景工作组', `
+    <div class="form-grid">
+      <div class="field full"><label>工作组名称<span class="req">*</span></label>
+        <input id="sg-name" class="input" placeholder="如：通信保障组" value="${esc(d.name)}" oninput="_scGrpDraft.name=this.value">
+      </div>
+      <div class="field full"><label>主要职责<span class="req">*</span></label>
+        <textarea id="sg-duty" class="textarea" style="min-height:60px" placeholder="请输入该工作组在本场景的职责描述" oninput="_scGrpDraft.duty=this.value">${esc(d.duty)}</textarea>
+      </div>
+      <div class="field"><label>初始经度（°E）</label>
+        <input id="sg-lng" class="input" type="number" step="0.01" value="${esc(d.lng)}" oninput="_scGrpDraft.lng=Number(this.value)">
+      </div>
+      <div class="field"><label>初始纬度（°N）</label>
+        <input id="sg-lat" class="input" type="number" step="0.01" value="${esc(d.lat)}" oninput="_scGrpDraft.lat=Number(this.value)">
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong style="font-size:13px;color:#0F1A30">专属标准指令库（${d.cmds.length} 条）</strong>
+        <button class="btn btn-soft btn-sm" onclick="_scGrpDraft.cmds.push('');renderSceneGroupModal(${isEdit})">+ 添加指令</button>
+      </div>
+      ${d.cmds.map((c, idx) => `
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span class="pill pill-blue">${String.fromCharCode(65 + idx)}</span>
+          <input class="input" style="flex:1" placeholder="请输入专属标准指令内容..." value="${esc(c)}" oninput="_scGrpDraft.cmds[${idx}]=this.value">
+          ${d.cmds.length > 1 ? `<button class="btn btn-text danger" onclick="_scGrpDraft.cmds.splice(${idx},1);renderSceneGroupModal(${isEdit})">删除</button>` : ''}
+        </div>`).join('')}
+    </div>`,
+    `<button class="btn btn-outline" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="commitSceneGroup(${isEdit})">保存工作组</button>`, 'wide');
+}
+function commitSceneGroup(isEdit) {
+  const name = (_scGrpDraft.name || '').trim();
+  const duty = (_scGrpDraft.duty || '').trim();
+  const lng = Number(_scGrpDraft.lng);
+  const lat = Number(_scGrpDraft.lat);
+  const cmds = (_scGrpDraft.cmds || []).map(s => s.trim()).filter(Boolean);
+  if (!name || !duty) return toast('请填写工作组名称与主要职责');
+  if (!cmds.length) return toast('请至少填写 1 条专属标准指令');
+  const sc = curScene();
+  const list = ensureEditableSceneGroups(sc);
+  const cx = Number(sc.quake?.lng || 117.52), cy = Number(sc.quake?.lat || 39.01);
+  const px = Math.max(16, Math.min(84, Math.round(50 + ((Number.isFinite(lng) ? lng : cx) - cx) * 160)));
+  const py = Math.max(18, Math.min(78, Math.round(50 - ((Number.isFinite(lat) ? lat : cy) - cy) * 220)));
+  if (isEdit) {
+    const g = list.find(x => x.id === _scGrpDraft.id);
+    if (g) Object.assign(g, { name, duty, lng: Number.isFinite(lng) ? lng : g.lng, lat: Number.isFinite(lat) ? lat : g.lat, x: px, y: py, cmds });
+  } else {
+    const newId = 'sg-' + Date.now();
+    list.push({ id: newId, name, duty, lng: Number.isFinite(lng) ? lng : cx, lat: Number.isFinite(lat) ? lat : cy, x: px, y: py, cmds });
+    sc.groupIds = [...new Set([...(sc.groupIds || []), newId])];
+  }
+  save(); closeModal(); render(); toast(isEdit ? `已更新工作组「${name}」，Tab 4 已同步` : `已新增工作组「${name}」，Tab 4 可直接选用`);
+}
+function deleteSceneGroup(gid) {
+  const sc = curScene();
+  const list = ensureEditableSceneGroups(sc);
+  if (list.length <= 1) return toast('每个场景至少需保留 1 个工作组');
+  sc.groups = list.filter(x => x.id !== gid);
+  sc.groupIds = (sc.groupIds || []).filter(x => x !== gid);
+  save(); render(); toast('已从本场景移除该工作组');
 }
 function addNewScene() {
   const t = getTask(), n = t.scenes.length + 1;
@@ -4092,12 +4401,10 @@ function renderStepScoring(t, ed) {
           系统判卷：<b>${autoSum} 分</b>（单/多选 + 递进式调度指令题） &nbsp;|&nbsp; 人工判卷：<b>${revSum} 分</b>（开放式问答 + GIS 地图标绘 + 技能简答）
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span style="font-size:13px;color:#3F4859">目标总分：</span>
-        <input class="input" type="number" style="width:82px;background:#fff" ${ed?'':'disabled'} value="${targetMax}" oninput="getTask().totalMax=Number(this.value);save();render()">
-        <span class="pill ${match?'pill-green':'pill-red'}">${match ? '✓ 分值已对齐' : `✕ 差额 ${totalSum - targetMax > 0 ? '+' : ''}${totalSum - targetMax} 分`}</span>
-        ${ed ? `<button class="btn btn-soft btn-sm" onclick="autoBalanceScores()">一键均分配平</button>` : ''}
-        <button class="btn btn-outline btn-sm" style="background:#fff" onclick="dlScoringPlanXlsx()">↑ 导出评分方案</button>
+      <div style="display:flex;align-items:baseline;gap:6px;padding:10px 18px;background:#FFFFFF;border:1px solid #DBE5F4;border-radius:8px;flex-shrink:0">
+        <span style="font-size:13px;font-weight:600;color:#3F4859">总分合计：</span>
+        <span id="step5-readonly-total" style="font-size:22px;font-weight:800;color:#306AE0;line-height:1">${totalSum}</span>
+        <span style="font-size:13px;font-weight:600;color:#3F4859">分</span>
       </div>
     </div>
 
@@ -4154,12 +4461,14 @@ function renderStepScoring(t, ed) {
 }
 
 function updateEventField(si, eid, key, val) {
-  const ev = getTask().scenes[si].events.find(x => x.id === eid);
-  if (ev) { ev[key] = val; save(); render(); }
+  const t = getTask();
+  const ev = t.scenes[si].events.find(x => x.id === eid);
+  if (ev) { ev[key] = val; t.totalMax = getTaskTotalScore(t); save(); render(); }
 }
 function updateSkillScore(qid, val) {
-  const q = (getTask().skillQuestions || []).find(x => x.id === qid);
-  if (q) { q.score = val; save(); render(); }
+  const t = getTask();
+  const q = (t.skillQuestions || []).find(x => x.id === qid);
+  if (q) { q.score = val; t.totalMax = getTaskTotalScore(t); save(); render(); }
 }
 function autoBalanceScores() {
   const t = getTask(), target = Number(t.totalMax || 120), refs = [];
@@ -4210,13 +4519,20 @@ function evaluatePublishChecks(t) {
     if (q.qtype === 'open' && !(q.refAnswer || '').trim()) ansIssues.push(`技能测试「${q.id}」缺少标准答案`);
   });
 
+  const teams = ensureTaskTeams(t);
+  const missingCap = teams.filter(tm => !tm.captainId);
+  const memberCnt = teams.reduce((s, tm) => s + (tm.memberIds || []).length, 0);
+  const zeroScoreItems = [
+    ...evs.filter(e => !(Number(e.score) > 0)).map(e => e.title),
+    ...t.skillQuestions.filter(q => !(Number(q.score) > 0)).map(q => q.id)
+  ];
   return [
     { name: '1. 场次基本信息', ok: !!(t.name && t.start && t.end), detail: `${t.region} · ${t.start} 至 ${t.end}`, step: 0 },
-    { name: '2. 参赛人员名单', ok: ensureTaskRoster(t).length >= 1, detail: `已配置 ${ensureTaskRoster(t).length} 名参赛人员（${t.unitIds.length} 家代表省局）`, step: 1 },
+    { name: '2. 参赛人员名单', ok: teams.length >= 1 && missingCap.length === 0, detail: !teams.length ? '尚未配置任何参赛队伍' : (missingCap.length ? `以下队伍未指定队长：${missingCap.map(x=>x.unit).join('、')}` : `已配置 ${teams.length} 支参赛队伍（队长 ${teams.length} 人，队员 ${memberCnt} 人）`), step: 1 },
     { name: '3. 多场景 4 大 Tab 完整性', ok: t.scenes.length > 0 && sceneIssues.length === 0, detail: sceneIssues.length ? sceneIssues.join('；') : `共 ${t.scenes.length} 个大场景、${evs.length} 道考核题，已上传自定义专题图层 ${t.scenes.reduce((s,x)=>s+Object.keys(x.layerFiles||{}).length,0)} 个`, step: 2 },
     { name: '4. 技能测试题库配置', ok: skillIssues.length === 0, detail: skillIssues.length ? skillIssues.join('；') : `已配置 ${t.skillQuestions.length} 道技能测试题（合计 ${skillSum} 分）`, step: 2 },
     { name: '5. 标准答案完整性（含GIS点面与小组指令）', ok: ansIssues.length === 0, detail: ansIssues.length ? ansIssues.join('；') : `全部 ${evs.length + t.skillQuestions.length} 道题标准答案、GIS 参考图形与执行小组指令齐全`, step: 3 },
-    { name: '6. 评分方案总分闭环', ok: totalSum === targetMax, detail: `场景 ${sceneSum} 分 + 技能 ${skillSum} 分 = ${totalSum} 分 / 目标满分 ${targetMax} 分`, step: 4 }
+    { name: '6. 评分方案总分合计', ok: totalSum > 0 && zeroScoreItems.length === 0, detail: zeroScoreItems.length ? `以下题目分值须大于 0：${zeroScoreItems.join('、')}` : `场景 ${sceneSum} 分 + 技能 ${skillSum} 分 = 总分合计 ${totalSum} 分`, step: 4 }
   ];
 }
 
@@ -4830,41 +5146,86 @@ function renderAnalysisListPage() {
       <tbody>${pool.map(t => `<tr>
         <td style="font-weight:600">${esc(t.name)}</td><td><span class="pill pill-blue">现场指挥调度</span></td>
         <td>${esc(t.region)}</td><td>${esc(t.start)}</td><td>${esc(t.end)}</td><td>${t.unitIds.length} 家</td>
-        <td><button class="btn btn-text" onclick="ST.analysisTaskId='${t.id}';ST.analysisSubKey='';go('analysis-detail')">查看分析</button></td>
+        <td><button class="btn btn-text" onclick="ST.analysisTaskId='${t.id}';ST.analysisTab=getTask('${t.id}').scenes[0]?.id||'__skill__';ST.analysisSubDim='question';go('analysis-detail')">查看分析</button></td>
       </tr>`).join('') || `<tr><td colspan="7" class="empty-cell">暂无已完成阅卷的场次</td></tr>`}</tbody>
     </table></div></div>`;
 }
 
+function _getPersonItemScore(p, item) {
+  const max = Number(item.score || 0);
+  if (!max) return 0;
+  if (p.detail && p.detail[item.id] !== undefined) {
+    return Number(Math.min(max, Number(p.detail[item.id])).toFixed(1));
+  }
+  const seedStr = String(p.id || '') + ':' + String(item.id || '');
+  let h = 0;
+  for (let i = 0; i < seedStr.length; i++) h = ((h * 31) + seedStr.charCodeAt(i)) >>> 0;
+  if (item.qtype === 'single' || item.qtype === 'choice' || item.qtype === 'multi') {
+    const passPct = item.qtype === 'multi' ? 75 : 88;
+    return (h % 100) < passPct ? max : 0;
+  }
+  const ratio = 0.64 + ((h % 33) / 100);
+  return Number(Math.min(max, Math.round(max * ratio * 2) / 2).toFixed(1));
+}
+
 function renderAnalysisDetailPage() {
-  const t = getTask(ST.analysisTaskId), { people } = calcTaskStats(t), evs = getTaskEvents(t, true);
-  const evStats = evs.map((e, idx) => {
-    const avg = people.length ? Number((people.reduce((a,p)=>a+(p.detail[e.id]||0),0)/people.length).toFixed(2)) : 0;
-    const rate = e.score ? Number((avg * 100 / e.score).toFixed(1)) : 0;
-    const fullCnt = people.filter(p => (p.detail[e.id]||0) >= e.score).length;
-    const zeroCnt = people.filter(p => (p.detail[e.id]||0) === 0).length;
-    return { ...e, idx: idx + 1, avg, rate, fullCnt, zeroCnt };
+  const t = getTask(ST.analysisTaskId), { people } = calcTaskStats(t);
+  if (!Array.isArray(t.skillQuestions)) t.skillQuestions = makeStandardSkillQuestions();
+  const cnNums = ['一','二','三','四','五','六','七','八','九','十'];
+  const topTabs = [
+    ...(t.scenes || []).map((sc, i) => ({ key: sc.id, label: `场景${cnNums[i] || (i + 1)}`, fullName: sc.name, isSkill: false, scene: sc })),
+    { key: '__skill__', label: '技能测试', fullName: '技能测试（客观题 + 简答题）', isSkill: true, scene: null }
+  ];
+  if (!topTabs.some(tb => tb.key === ST.analysisTab)) ST.analysisTab = topTabs[0]?.key || '__skill__';
+  if (!['qtype', 'question'].includes(ST.analysisSubDim)) ST.analysisSubDim = 'question';
+
+  const curTab = topTabs.find(tb => tb.key === ST.analysisTab) || topTabs[0];
+  const rawItems = curTab.isSkill
+    ? (t.skillQuestions || []).map((q, idx) => ({
+        id: q.id, idx: idx + 1, time: q.id, title: q.stem, cat: '技能测试',
+        qtype: q.qtype,
+        qtypeName: q.qtype === 'single' ? '单选题' : q.qtype === 'multi' ? '多选题' : '简答题',
+        score: Number(q.score || 0), isSkill: true
+      }))
+    : ((curTab.scene?.events || []).filter(e => e.qtype !== 'banner')).map((e, idx) => ({
+        id: e.id, idx: idx + 1, time: e.time, title: e.title, cat: e.cat,
+        qtype: e.qtype,
+        qtypeName: QTYPE_NAMES[e.qtype] || e.qtype,
+        score: Number(e.score || 0), isSkill: false
+      }));
+
+  const itemStats = rawItems.map(it => {
+    const scores = people.map(p => _getPersonItemScore(p, it));
+    const avg = scores.length ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2)) : 0;
+    const rate = it.score ? Number((avg * 100 / it.score).toFixed(1)) : 0;
+    const fullCnt = scores.filter(s => s >= it.score && it.score > 0).length;
+    const zeroCnt = scores.filter(s => s === 0).length;
+    return { ...it, avg, rate, fullCnt, zeroCnt };
   });
 
-  // 按当前维度生成下钻子卡片
-  let groups = [];
-  if (ST.analysisDim === 'qtype') {
-    groups = [...new Set(evStats.map(e => e.qtype))].map(k => ({ key: k, name: QTYPE_NAMES[k], items: evStats.filter(e => e.qtype === k) }));
-  } else if (ST.analysisDim === 'category') {
-    groups = [...new Set(evStats.map(e => e.cat))].map(k => ({ key: k, name: k, items: evStats.filter(e => e.cat === k) }));
-  } else if (ST.analysisDim === 'scene') {
-    groups = t.scenes.map(sc => ({ key: sc.id, name: sc.name, items: evStats.filter(e => e.sceneId === sc.id) }));
-  }
+  const qtypeMap = new Map();
+  itemStats.forEach(it => {
+    const k = it.qtypeName;
+    if (!qtypeMap.has(k)) qtypeMap.set(k, { key: it.qtype, name: k, items: [] });
+    qtypeMap.get(k).items.push(it);
+  });
+  const qtypeStats = [...qtypeMap.values()].map(g => {
+    const max = g.items.reduce((a, b) => a + b.score, 0);
+    const avg = Number(g.items.reduce((a, b) => a + b.avg, 0).toFixed(2));
+    const rate = max ? Number((avg * 100 / max).toFixed(1)) : 0;
+    const sorted = g.items.slice().sort((a, b) => a.rate - b.rate);
+    return { ...g, count: g.items.length, max, avg, rate, weak: sorted[0], best: sorted[sorted.length - 1] };
+  });
 
-  let activeGroup = null;
-  let shownItems = evStats.slice();
-  if (groups.length) {
-    activeGroup = groups.find(g => g.key === ST.analysisSubKey) || groups[0];
-    shownItems = activeGroup.items.slice();
-  }
-  shownItems.sort((a,b) => ST.analysisSort === 'asc' ? a.rate - b.rate : b.rate - a.rate);
+  const totalMax = itemStats.reduce((a, b) => a + b.score, 0);
+  const totalAvg = Number(itemStats.reduce((a, b) => a + b.avg, 0).toFixed(2));
+  const sortedItems = itemStats.slice().sort((a, b) => ST.analysisSort === 'asc' ? a.rate - b.rate : b.rate - a.rate);
+  const sortedQtypes = qtypeStats.slice().sort((a, b) => ST.analysisSort === 'asc' ? a.rate - b.rate : b.rate - a.rate);
 
-  const grpSummaryMax = shownItems.reduce((a,b)=>a+b.score,0);
-  const grpSummaryAvg = Number(shownItems.reduce((a,b)=>a+b.avg,0).toFixed(2));
+  const subCards = [
+    { key: 'qtype', title: '按题型', sub: `共 ${qtypeStats.length} 类题型` },
+    { key: 'question', title: '逐题', sub: `共 ${itemStats.length} 题` }
+  ];
 
   return `
     <div class="breadcrumb"><a onclick="go('analysis-list')">试卷分析</a><span>/</span><span class="breadcrumb-current">${esc(t.name)}</span></div>
@@ -4881,26 +5242,26 @@ function renderAnalysisDetailPage() {
 
     <div class="card card-pad">
       <div class="tabs">
-        ${[['qtype','按题型'],['category','按事件类别（5大类）'],['scene','按地震场景'],['question','逐题分析']].map(([k,n]) =>
-          `<button class="tab-btn ${ST.analysisDim===k?'active':''}" onclick="ST.analysisDim='${k}';ST.analysisSubKey='';render()">${n}</button>`).join('')}
+        ${topTabs.map(tb => `<button class="tab-btn ${ST.analysisTab===tb.key?'active':''}" onclick="ST.analysisTab='${tb.key}';render()">${esc(tb.label)}</button>`).join('')}
       </div>
 
-      ${groups.length ? `
-        <div class="drill-cards">
-          ${groups.map(g => {
-            const mx = g.items.reduce((a,b)=>a+b.score,0), av = Number(g.items.reduce((a,b)=>a+b.avg,0).toFixed(2));
-            const on = activeGroup && activeGroup.key === g.key;
-            return `<div class="drill-card ${on?'active':''}" onclick="ST.analysisSubKey='${esc(g.key)}';render()">
-              <div><div style="font-weight:700;font-size:13px;color:${on?'var(--primary)':'#0f172a'}">${esc(g.name)}</div><div style="font-size:11px;color:#64748b;margin-top:2px">共 ${g.items.length} 题</div></div>
-              <div style="text-align:right;font-weight:700;color:var(--primary);font-size:13px">${av} / ${mx} 分</div>
-            </div>`;
-          }).join('')}
-        </div>` : ''}
+      <div class="drill-cards" style="grid-template-columns:repeat(2,minmax(220px,320px))">
+        ${subCards.map(sc => {
+          const on = ST.analysisSubDim === sc.key;
+          return `<div class="drill-card ${on?'active':''}" onclick="ST.analysisSubDim='${sc.key}';render()">
+            <div>
+              <div style="font-weight:700;font-size:14px;color:${on?'var(--primary)':'#0f172a'}">${sc.title}</div>
+              <div style="font-size:11.5px;color:#64748b;margin-top:2px">${sc.sub}</div>
+            </div>
+            <div style="text-align:right;font-weight:700;color:var(--primary);font-size:13px">${totalAvg} / ${totalMax} 分</div>
+          </div>`;
+        }).join('')}
+      </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">
         <div style="font-size:14px;font-weight:700;color:#0f172a">
-          ${activeGroup ? esc(activeGroup.name) : '全部考核事件'}
-          <span style="font-size:12px;font-weight:500;color:#64748b;margin-left:8px">满分：${grpSummaryMax} 分 · 平均得分：${grpSummaryAvg} 分</span>
+          ${esc(curTab.fullName)}
+          <span style="font-size:12px;font-weight:500;color:#64748b;margin-left:8px">满分：${totalMax} 分 · 平均得分：${totalAvg} 分</span>
         </div>
         <div style="display:flex;align-items:center;gap:10px">
           <select class="select" style="height:30px" onchange="ST.analysisSort=this.value;render()">
@@ -4914,41 +5275,65 @@ function renderAnalysisDetailPage() {
         </div>
       </div>
 
-      ${ST.analysisView === 'chart' ? `
-        <div style="padding:4px 6px">
-          ${shownItems.map(r => `<div class="bar-row">
-            <div><div style="font-weight:600;font-size:13px">第 ${r.idx} 题 · ${esc(r.title)}</div><div style="font-size:11px;color:#94a3b8">${esc(r.time)} · ${QTYPE_NAMES[r.qtype]} · 满分 ${r.score} 分</div></div>
-            <div class="bar-track"><div class="bar-fill ${r.rate<75?'danger':r.rate<85?'warn':''}" style="width:${r.rate}%"></div></div>
-            <div style="text-align:right"><strong style="color:${r.rate<75?'#dc2626':r.rate<85?'#d97706':'var(--primary)'}">${r.avg}</strong><small style="color:#94a3b8;display:block;font-size:11px">${r.rate}%</small></div>
-          </div>`).join('')}
-        </div>
-      ` : `
-        <div class="table-wrap"><table>
-          <thead><tr><th>题号</th><th>考核事件</th><th>事件类别</th><th>题型</th><th>满分</th><th>平均得分</th><th>得分率</th><th>满分人数</th><th>零分人数</th><th>操作</th></tr></thead>
-          <tbody>${shownItems.map(r => `<tr>
-            <td><b>第 ${r.idx} 题</b></td><td style="font-weight:600">${esc(r.time)} · ${esc(r.title)}</td>
-            <td>${catPill(r.cat)}</td><td>${qtypePill(r.qtype)}</td><td>${r.score}</td><td style="font-weight:700;color:var(--primary)">${r.avg}</td>
-            <td><span class="pill ${r.rate<75?'pill-red':r.rate<85?'pill-orange':'pill-green'}">${r.rate}%</span></td>
-            <td>${r.fullCnt} 人</td><td>${r.zeroCnt} 人</td>
-            <td><button class="btn btn-text" onclick="openQuestionDistModal('${t.id}','${r.id}')">作答分布</button></td>
-          </tr>`).join('')}</tbody>
-        </table></div>
-      `}
+      ${ST.analysisSubDim === 'qtype' ? (
+        ST.analysisView === 'chart' ? `
+          <div style="padding:4px 6px">
+            ${sortedQtypes.map(g => `<div class="bar-row">
+              <div><div style="font-weight:600;font-size:13px">${esc(g.name)}</div><div style="font-size:11px;color:#94a3b8">共 ${g.count} 题 · 满分合计 ${g.max} 分</div></div>
+              <div class="bar-track"><div class="bar-fill ${g.rate<75?'danger':g.rate<85?'warn':''}" style="width:${g.rate}%"></div></div>
+              <div style="text-align:right"><strong style="color:${g.rate<75?'#dc2626':g.rate<85?'#d97706':'var(--primary)'}">${g.avg}</strong><small style="color:#94a3b8;display:block;font-size:11px">${g.rate}%</small></div>
+            </div>`).join('') || `<div class="empty-cell">暂无题型数据</div>`}
+          </div>` : `
+          <div class="table-wrap"><table>
+            <thead><tr><th>题型</th><th>题量</th><th>满分合计</th><th>平均得分</th><th>平均得分率</th><th>薄弱题（得分率最低）</th></tr></thead>
+            <tbody>${sortedQtypes.map(g => `<tr>
+              <td style="font-weight:600">${esc(g.name)}</td><td>${g.count} 题</td><td>${g.max} 分</td>
+              <td style="font-weight:700;color:var(--primary)">${g.avg} 分</td>
+              <td><span class="pill ${g.rate<75?'pill-red':g.rate<85?'pill-orange':'pill-green'}">${g.rate}%</span></td>
+              <td style="font-size:12px;color:#475569">${g.weak ? `第 ${g.weak.idx} 题（${g.weak.rate}%）` : '—'}</td>
+            </tr>`).join('') || `<tr><td colspan="6" class="empty-cell">暂无题型数据</td></tr>`}</tbody>
+          </table></div>`
+      ) : (
+        ST.analysisView === 'chart' ? `
+          <div style="padding:4px 6px">
+            ${sortedItems.map(r => `<div class="bar-row">
+              <div><div style="font-weight:600;font-size:13px">第 ${r.idx} 题 · ${esc(r.title)}</div><div style="font-size:11px;color:#94a3b8">${esc(r.time)} · ${esc(r.qtypeName)} · 满分 ${r.score} 分</div></div>
+              <div class="bar-track"><div class="bar-fill ${r.rate<75?'danger':r.rate<85?'warn':''}" style="width:${r.rate}%"></div></div>
+              <div style="text-align:right"><strong style="color:${r.rate<75?'#dc2626':r.rate<85?'#d97706':'var(--primary)'}">${r.avg}</strong><small style="color:#94a3b8;display:block;font-size:11px">${r.rate}%</small></div>
+            </div>`).join('') || `<div class="empty-cell">暂无题目数据</div>`}
+          </div>` : `
+          <div class="table-wrap"><table>
+            <thead><tr><th>题号</th><th>${curTab.isSkill?'技能测试题干':'考核事件'}</th><th>题型</th><th>满分</th><th>平均得分</th><th>得分率</th><th>满分人数</th><th>零分人数</th><th>操作</th></tr></thead>
+            <tbody>${sortedItems.map(r => `<tr>
+              <td><b>第 ${r.idx} 题</b></td><td style="font-weight:600">${esc(r.time)} · ${esc(r.title)}</td>
+              <td><span class="pill pill-blue">${esc(r.qtypeName)}</span></td><td>${r.score}</td><td style="font-weight:700;color:var(--primary)">${r.avg}</td>
+              <td><span class="pill ${r.rate<75?'pill-red':r.rate<85?'pill-orange':'pill-green'}">${r.rate}%</span></td>
+              <td>${r.fullCnt} 人</td><td>${r.zeroCnt} 人</td>
+              <td><button class="btn btn-text" onclick="openQuestionDistModal('${t.id}','${esc(r.id)}',${r.isSkill?'true':'false'})">作答分布</button></td>
+            </tr>`).join('') || `<tr><td colspan="9" class="empty-cell">暂无题目数据</td></tr>`}</tbody>
+          </table></div>`
+      )}
     </div>`;
 }
 
-function openQuestionDistModal(tid, eid) {
-  const t = getTask(tid), { people } = calcTaskStats(t), ev = getTaskEvents(t,true).find(x=>x.id===eid);
-  const scores = people.map(p => ({ name: p.name, unit: p.unitName, s: p.detail[eid] ?? 0 }));
-  const distHtml = ev.qtype === 'choice'
-    ? `<div class="notice">客观选择题作答分布：正确率 <b>${Math.round(scores.filter(x=>x.s===ev.score).length*100/scores.length)}%</b>，主要误选集中在漏选或响应级别判断偏低。</div>`
-    : ev.qtype === 'dispatch'
-    ? `<div class="notice">递进式调度指令作答分布：工作组选派正确率 <b>93.8%</b>，落点容差达标率 <b>87.5%</b>，部分失分因未选择最优管网阀门关断指令。</div>`
-    : `<div class="notice">在线匿名阅卷得分分布：主要扣分点集中在「卫星通信应急备份」「避难所位于上风向安全区」等细节要素。</div>`;
-  openModal(`逐题作答分布 · ${esc(ev.time)} ${esc(ev.title)}`, `
+function openQuestionDistModal(tid, qid, isSkill = false) {
+  const t = getTask(tid), { people } = calcTaskStats(t);
+  const item = isSkill
+    ? (t.skillQuestions || []).find(x => x.id === qid)
+    : getTaskEvents(t, true).find(x => x.id === qid);
+  if (!item) return;
+  const max = Number(item.score || 0);
+  const scores = people.map(p => ({ name: p.name, unit: p.unitName, s: _getPersonItemScore(p, item) }));
+  const distHtml = (item.qtype === 'choice' || item.qtype === 'single' || item.qtype === 'multi')
+    ? `<div class="notice">客观选择题作答分布：满分率 <b>${scores.length ? Math.round(scores.filter(x=>x.s>=max).length*100/scores.length) : 0}%</b>，主要失分集中在漏选或响应级别判断偏差。</div>`
+    : item.qtype === 'dispatch'
+    ? `<div class="notice">递进式调度指令作答分布：工作组选派正确率 <b>93.8%</b>，部分失分因未选择最优管网阀门关断指令。</div>`
+    : `<div class="notice">人工在线阅卷得分分布：主要扣分点集中在应急备份、安全警戒边界与协同处置细节。</div>`;
+  const titleLabel = isSkill ? `${item.id} ${(item.stem || '').slice(0, 26)}` : `${item.time} ${item.title}`;
+  openModal(`逐题作答分布 · ${esc(titleLabel)}`, `
     ${distHtml}
     <table><thead><tr><th>代表省局</th><th>考生姓名</th><th>实得分</th><th>满分</th><th>得分率</th></tr></thead>
-    <tbody>${scores.map(x => `<tr><td>${esc(x.unit)}</td><td><b>${esc(x.name)}</b></td><td style="font-weight:700;color:var(--primary)">${x.s}</td><td>${ev.score}</td><td>${Math.round(x.s*100/ev.score)}%</td></tr>`).join('')}</tbody></table>`,
+    <tbody>${scores.map(x => `<tr><td>${esc(x.unit)}</td><td><b>${esc(x.name)}</b></td><td style="font-weight:700;color:var(--primary)">${x.s}</td><td>${max}</td><td>${max ? Math.round(x.s*100/max) : 0}%</td></tr>`).join('')}</tbody></table>`,
     `<button class="btn btn-primary" onclick="closeModal()">关闭</button>`, 'wide');
 }
 
@@ -5030,6 +5415,8 @@ async function handleImportScoreTpl(inp) {
 }
 
 function render() {
+  if (!ROLES[ST.role]) ST.role = 'lead';
+  if (ST.page === 'entry') ST.page = 'review-list';
   let content = '';
   switch (ST.page) {
     case 'sessions': content = renderSessionsPage(); break;
@@ -5039,7 +5426,6 @@ function render() {
     case 'review-list': content = renderReviewListPage(); break;
     case 'review-board': content = renderReviewBoardPage(); break;
     case 'review-desk': content = renderReviewDeskPage(); break;
-    case 'entry': content = renderEntryPage(); break;
     case 'stats-list': content = renderStatsListPage(); break;
     case 'stats-detail': content = renderStatsDetailPage(); break;
     case 'stats-multi': content = renderStatsMultiPage(); break;

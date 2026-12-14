@@ -687,6 +687,148 @@ tbody tr.row-selected { background: #eff6ff; }
 .team-member-opt input { margin: 0; }
 .team-member-empty { padding: 10px 12px; font-size: 12px; color: #94A3B8; text-align: center; }
 
+/* 试卷分析 · 逐题作答分布弹窗（对齐设计图） */
+.modal-box.dist-modal { width: 760px; max-width: 94vw; border-radius: 12px; overflow: hidden; }
+.modal-box.dist-modal .modal-head {
+  background: linear-gradient(180deg, #DCEBFF 0%, #F1F6FF 62%, #FFFFFF 100%);
+  border-bottom: none; padding: 20px 24px 12px;
+}
+.modal-box.dist-modal .modal-head h3 { font-size: 18px; font-weight: 700; color: #0F1A30; }
+.modal-box.dist-modal .modal-body { padding: 8px 24px 22px; overflow-y: auto; }
+.modal-box.dist-modal .modal-foot { border-top: 1px solid #F1F5F9; padding: 12px 24px; background: #FFFFFF; }
+
+.dist-summary-box {
+  background: #F7F8FA; border-radius: 8px; padding: 14px 18px; margin-bottom: 18px;
+}
+.dist-stem { font-size: 15px; font-weight: 700; color: #0F1A30; line-height: 1.55; margin-bottom: 8px; }
+.dist-meta { display: flex; flex-wrap: wrap; gap: 18px; font-size: 12.5px; color: #64748B; }
+.dist-meta b { color: #334155; font-weight: 600; }
+.dist-multi-opts { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #E2E8F0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #475569; }
+
+.dist-sec-title {
+  display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700;
+  color: #0F1A30; margin-bottom: 12px;
+}
+.dist-sec-title::before {
+  content: ''; width: 8px; height: 8px; border-radius: 50%; border: 2px solid #306AE0; display: inline-block; flex-shrink: 0;
+}
+.dist-sec-sub { font-size: 12.5px; font-weight: 500; color: #64748B; margin-left: 4px; }
+.dist-sec-sub b { color: #306AE0; font-weight: 700; }
+
+.dist-cw-card {
+  background: #FAFBFD; border: 1px solid #E8EEF7; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;
+}
+.dist-cw-nums { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; }
+.dist-cw-track { height: 10px; border-radius: 999px; background: #FEE2E2; overflow: hidden; display: flex; }
+.dist-cw-ok { background: linear-gradient(90deg, #10B981, #34D399); height: 100%; transition: width .25s; }
+.dist-cw-err { background: linear-gradient(90deg, #F87171, #EF4444); height: 100%; transition: width .25s; }
+
+.dist-table-wrap { border: 1px solid #EBECED; border-radius: 8px; overflow: hidden; margin-bottom: 16px; }
+.dist-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dist-table th {
+  background: #F7F8FA; color: #64748B; font-weight: 600; text-align: left;
+  padding: 10px 16px; border-bottom: 1px solid #EBECED;
+}
+.dist-table td { padding: 11px 16px; border-bottom: 1px solid #F1F5F9; color: #1E293B; vertical-align: middle; }
+.dist-table tr:last-child td { border-bottom: none; }
+.dist-table tr.is-correct td { background: #ECFDF5; }
+.dist-ans-tag {
+  display: inline-block; background: #DCFCE7; color: #16A34A; border: 1px solid #BBF7D0;
+  font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 4px; margin-left: 8px;
+}
+.dist-link-num {
+  color: #306AE0; font-weight: 600; text-decoration: underline; cursor: pointer;
+  background: none; border: none; padding: 0; font-size: 13px;
+}
+.dist-link-num.zero { color: #94A3B8; text-decoration: none; cursor: default; font-weight: 500; }
+.dist-drill-box {
+  background: #F8FAFC; border: 1px solid #DBE5F4; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px;
+}
+.dist-drill-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12.5px; font-weight: 700; color: #0F1A30; }
+.dist-drill-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dist-drill-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  background: #FFFFFF; border: 1px solid #E2E8F0; font-size: 12px; color: #334155;
+}
+.dist-drill-chip b { color: #306AE0; }
+
+/* 主观题/简答题分值区间横向柱状图 + 悬停明细卡片 */
+.dist-chart-wrap {
+  margin-top: 8px; padding: 12px 14px 8px; background: #FFFFFF; border: 1px solid #F1F5F9; border-radius: 8px;
+}
+.dist-chart-axis {
+  display: grid; grid-template-columns: 62px 1fr; align-items: center; margin-bottom: 8px;
+  font-size: 11px; color: #94A3B8;
+}
+.dist-axis-ticks { display: flex; justify-content: space-between; padding-right: 92px; }
+.dist-bar-item {
+  display: grid; grid-template-columns: 62px 1fr; align-items: center; padding: 7px 0; position: relative;
+}
+.dist-bar-item:hover { background: #F8FAFF; border-radius: 6px; }
+.dist-bar-label { font-size: 12px; color: #475569; text-align: right; padding-right: 12px; font-weight: 500; }
+.dist-bar-lane {
+  display: flex; align-items: center; gap: 8px; padding-right: 12px;
+  background-image: linear-gradient(to right, rgba(226,232,240,0.45) 1px, transparent 1px);
+  background-size: 10% 100%; min-height: 22px;
+}
+.dist-bar-pill {
+  height: 18px; border-radius: 0 9px 9px 0; background: linear-gradient(90deg, #4B83F2, #5A90F6);
+  transition: width .25s; flex-shrink: 0;
+}
+.dist-bar-val { font-size: 12px; font-weight: 600; color: #306AE0; white-space: nowrap; }
+.dist-bar-val.zero { color: #94A3B8; font-weight: 500; }
+.dist-bar-tip {
+  display: none; position: absolute; right: 16px; top: -4px;
+  width: 220px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(15,26,48,0.16); padding: 10px 12px; z-index: 30;
+}
+.dist-bar-item:nth-last-child(-n+2) .dist-bar-tip { top: auto; bottom: -4px; }
+.dist-bar-item:hover .dist-bar-tip { display: block; }
+.dist-tip-head {
+  display: flex; justify-content: space-between; align-items: center; font-size: 12.5px;
+  font-weight: 700; color: #0F1A30; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid #F1F5F9;
+}
+.dist-tip-head span:last-child { color: #306AE0; }
+.dist-tip-row {
+  display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+  color: #475569; padding: 2px 0;
+}
+.dist-tip-row b { color: #306AE0; }
+
+/* 试卷分析 · 按题型分组块（对齐参考图） */
+.qtype-group-block { margin-bottom: 22px; }
+.qtype-group-block:last-child { margin-bottom: 4px; }
+.qtype-group-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  margin-bottom: 10px; flex-wrap: wrap;
+}
+.qtype-group-title {
+  display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #0F1A30;
+}
+.qtype-group-title::before {
+  content: ''; width: 8px; height: 8px; border-radius: 50%; border: 2px solid #306AE0; display: inline-block; flex-shrink: 0;
+}
+.qtype-group-meta { font-size: 12.5px; font-weight: 500; color: #64748B; margin-left: 2px; }
+.qtype-group-meta b { color: #306AE0; font-weight: 700; }
+.qtype-group-right { display: flex; align-items: center; gap: 12px; }
+.qtype-group-cnt { font-size: 12.5px; color: #64748B; }
+.qtype-mini-toggle {
+  display: inline-flex; border: 1px solid #DCE1E9; border-radius: 6px; overflow: hidden; background: #FFFFFF;
+}
+.qtype-mini-toggle button {
+  width: 30px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
+  color: #64748B; transition: all .15s;
+}
+.qtype-mini-toggle button:hover { color: #306AE0; background: #F5F9FF; }
+.qtype-mini-toggle button.active { background: #306AE0; color: #FFFFFF; }
+.qtype-dot-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #334155; font-weight: 500; }
+.qtype-dot-badge i { width: 7px; height: 7px; border-radius: 50%; border: 2px solid currentColor; display: inline-block; flex-shrink: 0; }
+.qtype-view-btn {
+  display: inline-flex; align-items: center; gap: 4px; color: #306AE0; font-size: 12.5px; font-weight: 500;
+  padding: 2px 6px; border-radius: 4px;
+}
+.qtype-view-btn:hover { background: #EDF3FF; }
+
 </style>
 </head>
 <body>
@@ -1938,9 +2080,9 @@ function buildInitialState() {
     analysisListFilter: { q: '', region: '', start: '', end: '' },
     analysisTaskId: 'cmd-2026-done',
     analysisTab: 'sc-1', // scene.id | __skill__
-    analysisSubDim: 'question', // qtype | question
+    analysisSubDim: 'qtype', // qtype | question
     analysisSort: 'asc', // asc | desc
-    analysisView: 'chart', // chart | table
+    analysisView: 'table', // table | chart
 
     tasks,
     crossSubjectSessions,
@@ -5146,7 +5288,7 @@ function renderAnalysisListPage() {
       <tbody>${pool.map(t => `<tr>
         <td style="font-weight:600">${esc(t.name)}</td><td><span class="pill pill-blue">现场指挥调度</span></td>
         <td>${esc(t.region)}</td><td>${esc(t.start)}</td><td>${esc(t.end)}</td><td>${t.unitIds.length} 家</td>
-        <td><button class="btn btn-text" onclick="ST.analysisTaskId='${t.id}';ST.analysisTab=getTask('${t.id}').scenes[0]?.id||'__skill__';ST.analysisSubDim='question';go('analysis-detail')">查看分析</button></td>
+        <td><button class="btn btn-text" onclick="ST.analysisTaskId='${t.id}';ST.analysisTab=getTask('${t.id}').scenes[0]?.id||'__skill__';ST.analysisSubDim='qtype';ST.analysisView='table';ST.analysisGroupViews={};go('analysis-detail')">查看分析</button></td>
       </tr>`).join('') || `<tr><td colspan="7" class="empty-cell">暂无已完成阅卷的场次</td></tr>`}</tbody>
     </table></div></div>`;
 }
@@ -5154,17 +5296,30 @@ function renderAnalysisListPage() {
 function _getPersonItemScore(p, item) {
   const max = Number(item.score || 0);
   if (!max) return 0;
-  if (p.detail && p.detail[item.id] !== undefined) {
-    return Number(Math.min(max, Number(p.detail[item.id])).toFixed(1));
-  }
   const seedStr = String(p.id || '') + ':' + String(item.id || '');
   let h = 0;
   for (let i = 0; i < seedStr.length; i++) h = ((h * 31) + seedStr.charCodeAt(i)) >>> 0;
-  if (item.qtype === 'single' || item.qtype === 'choice' || item.qtype === 'multi') {
-    const passPct = item.qtype === 'multi' ? 75 : 88;
+  const isChoice = item.qtype === 'single' || item.qtype === 'choice' || item.qtype === 'multi';
+  if (p.detail && p.detail[item.id] !== undefined) {
+    const raw = Number(p.detail[item.id]);
+    if (isChoice) {
+      if (raw > max) {
+        const passPct = (item.mode === 'multi' || item.qtype === 'multi') ? 75 : 88;
+        return (h % 100) < passPct ? max : 0;
+      }
+      return raw >= max ? max : 0;
+    }
+    if (raw > max) {
+      const scaled = (raw / 20) * max;
+      return Number(Math.min(max, Math.round(scaled * 2) / 2).toFixed(1));
+    }
+    return Number(Math.max(0, raw).toFixed(1));
+  }
+  if (isChoice) {
+    const passPct = (item.mode === 'multi' || item.qtype === 'multi') ? 75 : 88;
     return (h % 100) < passPct ? max : 0;
   }
-  const ratio = 0.64 + ((h % 33) / 100);
+  const ratio = 0.42 + ((h % 56) / 100);
   return Number(Math.min(max, Math.round(max * ratio * 2) / 2).toFixed(1));
 }
 
@@ -5200,8 +5355,12 @@ function renderAnalysisDetailPage() {
     const rate = it.score ? Number((avg * 100 / it.score).toFixed(1)) : 0;
     const fullCnt = scores.filter(s => s >= it.score && it.score > 0).length;
     const zeroCnt = scores.filter(s => s === 0).length;
-    return { ...it, avg, rate, fullCnt, zeroCnt };
+    const correctRate = scores.length ? Number((fullCnt * 100 / scores.length).toFixed(1)) : 0;
+    const isObjective = ['choice', 'single', 'multi', 'dispatch'].includes(it.qtype);
+    return { ...it, avg, rate, fullCnt, zeroCnt, correctRate, isObjective };
   });
+
+  if (!ST.analysisGroupViews || typeof ST.analysisGroupViews !== 'object') ST.analysisGroupViews = {};
 
   const qtypeMap = new Map();
   itemStats.forEach(it => {
@@ -5220,7 +5379,10 @@ function renderAnalysisDetailPage() {
   const totalMax = itemStats.reduce((a, b) => a + b.score, 0);
   const totalAvg = Number(itemStats.reduce((a, b) => a + b.avg, 0).toFixed(2));
   const sortedItems = itemStats.slice().sort((a, b) => ST.analysisSort === 'asc' ? a.rate - b.rate : b.rate - a.rate);
-  const sortedQtypes = qtypeStats.slice().sort((a, b) => ST.analysisSort === 'asc' ? a.rate - b.rate : b.rate - a.rate);
+  const dotColorOf = qt => ({ choice:'#306AE0', single:'#306AE0', multi:'#2563EB', dispatch:'#D97706', gis:'#059669', open:'#EA580C' }[qt] || '#306AE0');
+  const iconListSvg = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>`;
+  const iconChartSvg = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13V8M8 13V4M13 13V6"/></svg>`;
+  const iconDocSvg = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="2" width="10" height="12" rx="1.5"/><path d="M5.5 6h5M5.5 9h5M5.5 11.5h3"/></svg>`;
 
   const subCards = [
     { key: 'qtype', title: '按题型', sub: `共 ${qtypeStats.length} 类题型` },
@@ -5242,13 +5404,13 @@ function renderAnalysisDetailPage() {
 
     <div class="card card-pad">
       <div class="tabs">
-        ${topTabs.map(tb => `<button class="tab-btn ${ST.analysisTab===tb.key?'active':''}" onclick="ST.analysisTab='${tb.key}';render()">${esc(tb.label)}</button>`).join('')}
+        ${topTabs.map(tb => `<button class="tab-btn ${ST.analysisTab===tb.key?'active':''}" onclick="ST.analysisTab='${tb.key}';ST.analysisGroupViews={};render()">${esc(tb.label)}</button>`).join('')}
       </div>
 
       <div class="drill-cards" style="grid-template-columns:repeat(2,minmax(220px,320px))">
         ${subCards.map(sc => {
           const on = ST.analysisSubDim === sc.key;
-          return `<div class="drill-card ${on?'active':''}" onclick="ST.analysisSubDim='${sc.key}';render()">
+          return `<div class="drill-card ${on?'active':''}" onclick="ST.analysisSubDim='${sc.key}';ST.analysisView='table';ST.analysisGroupViews={};render()">
             <div>
               <div style="font-weight:700;font-size:14px;color:${on?'var(--primary)':'#0f172a'}">${sc.title}</div>
               <div style="font-size:11.5px;color:#64748b;margin-top:2px">${sc.sub}</div>
@@ -5258,83 +5420,380 @@ function renderAnalysisDetailPage() {
         }).join('')}
       </div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">
-        <div style="font-size:14px;font-weight:700;color:#0f172a">
-          ${esc(curTab.fullName)}
-          <span style="font-size:12px;font-weight:500;color:#64748b;margin-left:8px">满分：${totalMax} 分 · 平均得分：${totalAvg} 分</span>
-        </div>
-        <div style="display:flex;align-items:center;gap:10px">
-          <select class="select" style="height:30px" onchange="ST.analysisSort=this.value;render()">
-            <option value="asc" ${ST.analysisSort==='asc'?'selected':''}>得分率从低到高（暴露薄弱项）</option>
-            <option value="desc" ${ST.analysisSort==='desc'?'selected':''}>得分率从高到低</option>
-          </select>
-          <div class="view-toggle">
-            <button class="${ST.analysisView==='table'?'active':''}" onclick="ST.analysisView='table';render()">列表</button>
-            <button class="${ST.analysisView==='chart'?'active':''}" onclick="ST.analysisView='chart';render()">图表</button>
-          </div>
-        </div>
-      </div>
-
       ${ST.analysisSubDim === 'qtype' ? (
-        ST.analysisView === 'chart' ? `
-          <div style="padding:4px 6px">
-            ${sortedQtypes.map(g => `<div class="bar-row">
-              <div><div style="font-weight:600;font-size:13px">${esc(g.name)}</div><div style="font-size:11px;color:#94a3b8">共 ${g.count} 题 · 满分合计 ${g.max} 分</div></div>
-              <div class="bar-track"><div class="bar-fill ${g.rate<75?'danger':g.rate<85?'warn':''}" style="width:${g.rate}%"></div></div>
-              <div style="text-align:right"><strong style="color:${g.rate<75?'#dc2626':g.rate<85?'#d97706':'var(--primary)'}">${g.avg}</strong><small style="color:#94a3b8;display:block;font-size:11px">${g.rate}%</small></div>
-            </div>`).join('') || `<div class="empty-cell">暂无题型数据</div>`}
-          </div>` : `
-          <div class="table-wrap"><table>
-            <thead><tr><th>题型</th><th>题量</th><th>满分合计</th><th>平均得分</th><th>平均得分率</th><th>薄弱题（得分率最低）</th></tr></thead>
-            <tbody>${sortedQtypes.map(g => `<tr>
-              <td style="font-weight:600">${esc(g.name)}</td><td>${g.count} 题</td><td>${g.max} 分</td>
-              <td style="font-weight:700;color:var(--primary)">${g.avg} 分</td>
-              <td><span class="pill ${g.rate<75?'pill-red':g.rate<85?'pill-orange':'pill-green'}">${g.rate}%</span></td>
-              <td style="font-size:12px;color:#475569">${g.weak ? `第 ${g.weak.idx} 题（${g.weak.rate}%）` : '—'}</td>
-            </tr>`).join('') || `<tr><td colspan="6" class="empty-cell">暂无题型数据</td></tr>`}</tbody>
-          </table></div>`
-      ) : (
-        ST.analysisView === 'chart' ? `
-          <div style="padding:4px 6px">
-            ${sortedItems.map(r => `<div class="bar-row">
-              <div><div style="font-weight:600;font-size:13px">第 ${r.idx} 题 · ${esc(r.title)}</div><div style="font-size:11px;color:#94a3b8">${esc(r.time)} · ${esc(r.qtypeName)} · 满分 ${r.score} 分</div></div>
-              <div class="bar-track"><div class="bar-fill ${r.rate<75?'danger':r.rate<85?'warn':''}" style="width:${r.rate}%"></div></div>
-              <div style="text-align:right"><strong style="color:${r.rate<75?'#dc2626':r.rate<85?'#d97706':'var(--primary)'}">${r.avg}</strong><small style="color:#94a3b8;display:block;font-size:11px">${r.rate}%</small></div>
-            </div>`).join('') || `<div class="empty-cell">暂无题目数据</div>`}
-          </div>` : `
-          <div class="table-wrap"><table>
-            <thead><tr><th>题号</th><th>${curTab.isSkill?'技能测试题干':'考核事件'}</th><th>题型</th><th>满分</th><th>平均得分</th><th>得分率</th><th>满分人数</th><th>零分人数</th><th>操作</th></tr></thead>
-            <tbody>${sortedItems.map(r => `<tr>
-              <td><b>第 ${r.idx} 题</b></td><td style="font-weight:600">${esc(r.time)} · ${esc(r.title)}</td>
-              <td><span class="pill pill-blue">${esc(r.qtypeName)}</span></td><td>${r.score}</td><td style="font-weight:700;color:var(--primary)">${r.avg}</td>
-              <td><span class="pill ${r.rate<75?'pill-red':r.rate<85?'pill-orange':'pill-green'}">${r.rate}%</span></td>
-              <td>${r.fullCnt} 人</td><td>${r.zeroCnt} 人</td>
-              <td><button class="btn btn-text" onclick="openQuestionDistModal('${t.id}','${esc(r.id)}',${r.isSkill?'true':'false'})">作答分布</button></td>
-            </tr>`).join('') || `<tr><td colspan="9" class="empty-cell">暂无题目数据</td></tr>`}</tbody>
-          </table></div>`
-      )}
+        qtypeStats.map(g => {
+          const gKey = curTab.key + '::' + g.name;
+          const gView = ST.analysisGroupViews[gKey] || 'table';
+          const gItems = g.items;
+          return `<div class="qtype-group-block">
+            <div class="qtype-group-head">
+              <div class="qtype-group-title">
+                <span>${esc(g.name)}</span>
+                <span class="qtype-group-meta">（满分：<b>${g.max}</b> &nbsp; 平均得分：<b>${g.avg.toFixed(2)}</b>）</span>
+              </div>
+              <div class="qtype-group-right">
+                <span class="qtype-group-cnt">共 ${g.count} 道题目</span>
+                <div class="qtype-mini-toggle">
+                  <button class="${gView==='table'?'active':''}" title="列表视图" onclick="ST.analysisGroupViews['${esc(gKey)}']='table';render()">${iconListSvg}</button>
+                  <button class="${gView==='chart'?'active':''}" title="图表视图" onclick="ST.analysisGroupViews['${esc(gKey)}']='chart';render()">${iconChartSvg}</button>
+                </div>
+              </div>
+            </div>
+            ${gView === 'table' ? `
+              <div class="table-wrap"><table>
+                <thead><tr>
+                  <th style="width:68px">题号</th>
+                  <th>${curTab.isSkill ? '题干' : '考核事件 / 题干'}</th>
+                  <th style="width:160px">题型</th>
+                  <th style="width:84px">满分</th>
+                  <th style="width:100px">平均得分</th>
+                  <th style="width:100px">正确率</th>
+                  <th style="width:92px">操作</th>
+                </tr></thead>
+                <tbody>${gItems.map(r => `<tr>
+                  <td>${r.idx}</td>
+                  <td style="font-weight:500;color:#0F1A30">${curTab.isSkill ? esc(r.title) : `${esc(r.time)} · ${esc(r.title)}`}</td>
+                  <td><span class="qtype-dot-badge" style="color:${dotColorOf(r.qtype)}"><i></i><span style="color:#334155">${esc(r.qtypeName)}</span></span></td>
+                  <td>${r.score}</td>
+                  <td style="font-weight:600;color:#1E293B">${r.avg.toFixed(2)}</td>
+                  <td>${r.isObjective ? `<button class="dist-link-num" onclick="openQuestionDistModal('${t.id}','${esc(r.id)}',${r.isSkill?'true':'false'},${r.idx})">${r.correctRate.toFixed(1)}%</button>` : `<span style="color:#CBD5E1">—</span>`}</td>
+                  <td><button class="qtype-view-btn" onclick="openQuestionDistModal('${t.id}','${esc(r.id)}',${r.isSkill?'true':'false'},${r.idx})">${iconDocSvg}查看</button></td>
+                </tr>`).join('')}</tbody>
+              </table></div>
+            ` : `
+              <div style="border:1px solid #EBECED;border-radius:8px;padding:12px 16px;background:#FFFFFF">
+                ${gItems.map(r => `<div class="bar-row" style="grid-template-columns:260px 1fr 74px 72px">
+                  <div><div style="font-weight:600;font-size:13px">第 ${r.idx} 题 · ${esc(r.title)}</div><div style="font-size:11px;color:#94a3b8">${esc(r.time)} · 满分 ${r.score} 分</div></div>
+                  <div class="bar-track"><div class="bar-fill ${r.rate<75?'danger':r.rate<85?'warn':''}" style="width:${r.rate}%"></div></div>
+                  <div style="text-align:right"><strong style="color:${r.rate<75?'#dc2626':r.rate<85?'#d97706':'var(--primary)'}">${r.avg.toFixed(2)}</strong><small style="color:#94a3b8;display:block;font-size:11px">${r.rate}%</small></div>
+                  <div style="text-align:right"><button class="qtype-view-btn" onclick="openQuestionDistModal('${t.id}','${esc(r.id)}',${r.isSkill?'true':'false'},${r.idx})">${iconDocSvg}查看</button></div>
+                </div>`).join('')}
+              </div>
+            `}
+          </div>`;
+        }).join('') || `<div class="empty-cell">暂无题型数据</div>`
+      ) : (() => {
+        const allKey = curTab.key + '::__all__';
+        const allView = ST.analysisGroupViews[allKey] || 'table';
+        const orderedItems = itemStats.slice().sort((a, b) => a.idx - b.idx);
+        return `<div class="qtype-group-block">
+          <div class="qtype-group-head">
+            <div class="qtype-group-title">
+              <span>全部题目（按题号排序）</span>
+              <span class="qtype-group-meta">（满分：<b>${totalMax}</b> &nbsp; 平均得分：<b>${totalAvg.toFixed(2)}</b>）</span>
+            </div>
+            <div class="qtype-group-right">
+              <span class="qtype-group-cnt">共 ${orderedItems.length} 道题目</span>
+              <div class="qtype-mini-toggle">
+                <button class="${allView==='table'?'active':''}" title="列表视图" onclick="ST.analysisGroupViews['${esc(allKey)}']='table';render()">${iconListSvg}</button>
+                <button class="${allView==='chart'?'active':''}" title="图表视图" onclick="ST.analysisGroupViews['${esc(allKey)}']='chart';render()">${iconChartSvg}</button>
+              </div>
+            </div>
+          </div>
+          ${allView === 'table' ? `
+            <div class="table-wrap"><table>
+              <thead><tr>
+                <th style="width:68px">题号</th>
+                <th>${curTab.isSkill ? '题干' : '考核事件 / 题干'}</th>
+                <th style="width:160px">题型</th>
+                <th style="width:84px">满分</th>
+                <th style="width:100px">平均得分</th>
+                <th style="width:100px">正确率</th>
+                <th style="width:92px">操作</th>
+              </tr></thead>
+              <tbody>${orderedItems.map(r => `<tr>
+                <td>${r.idx}</td>
+                <td style="font-weight:500;color:#0F1A30">${curTab.isSkill ? esc(r.title) : `${esc(r.time)} · ${esc(r.title)}`}</td>
+                <td><span class="qtype-dot-badge" style="color:${dotColorOf(r.qtype)}"><i></i><span style="color:#334155">${esc(r.qtypeName)}</span></span></td>
+                <td>${r.score}</td>
+                <td style="font-weight:600;color:#1E293B">${r.avg.toFixed(2)}</td>
+                <td>${r.isObjective ? `<button class="dist-link-num" onclick="openQuestionDistModal('${t.id}','${esc(r.id)}',${r.isSkill?'true':'false'},${r.idx})">${r.correctRate.toFixed(1)}%</button>` : `<span style="color:#CBD5E1">—</span>`}</td>
+                <td><button class="qtype-view-btn" onclick="openQuestionDistModal('${t.id}','${esc(r.id)}',${r.isSkill?'true':'false'},${r.idx})">${iconDocSvg}查看</button></td>
+              </tr>`).join('') || `<tr><td colspan="7" class="empty-cell">暂无题目数据</td></tr>`}</tbody>
+            </table></div>
+          ` : `
+            <div style="border:1px solid #EBECED;border-radius:8px;padding:12px 16px;background:#FFFFFF">
+              ${orderedItems.map(r => `<div class="bar-row" style="grid-template-columns:260px 1fr 74px 72px">
+                <div><div style="font-weight:600;font-size:13px">第 ${r.idx} 题 · ${esc(r.title)}</div><div style="font-size:11px;color:#94a3b8">${esc(r.time)} · ${esc(r.qtypeName)} · 满分 ${r.score} 分</div></div>
+                <div class="bar-track"><div class="bar-fill ${r.rate<75?'danger':r.rate<85?'warn':''}" style="width:${r.rate}%"></div></div>
+                <div style="text-align:right"><strong style="color:${r.rate<75?'#dc2626':r.rate<85?'#d97706':'var(--primary)'}">${r.avg.toFixed(2)}</strong><small style="color:#94a3b8;display:block;font-size:11px">${r.rate}%</small></div>
+                <div style="text-align:right"><button class="qtype-view-btn" onclick="openQuestionDistModal('${t.id}','${esc(r.id)}',${r.isSkill?'true':'false'},${r.idx})">${iconDocSvg}查看</button></div>
+              </div>`).join('') || `<div class="empty-cell">暂无题目数据</div>`}
+            </div>
+          `}
+        </div>`;
+      })()}
     </div>`;
 }
 
-function openQuestionDistModal(tid, qid, isSkill = false) {
+let _distModalState = null;
+
+function _hashSeed(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = ((h * 31) + str.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function _buildScoreIntervals(max) {
+  const m = Number(max || 0);
+  if (m <= 0) return [{ lo: 0, hi: 0, label: '0' }];
+  let n = 5;
+  if (m === 6) n = 3;
+  else if (m <= 4) n = Math.max(2, Math.round(m));
+  else if (m % 5 !== 0 && m % 4 === 0) n = 4;
+  else if (m % 5 !== 0 && m % 3 === 0) n = 3;
+  const step = m / n;
+  const fmt = v => Number.isInteger(v) ? String(v) : Number(v.toFixed(1)).toString();
+  const bins = [];
+  for (let i = 0; i < n; i++) {
+    const lo = Number((i * step).toFixed(2));
+    const hi = i === n - 1 ? m : Number(((i + 1) * step).toFixed(2));
+    bins.push({ lo, hi, label: `${fmt(lo)}-${fmt(hi)}`, people: [] });
+  }
+  return bins;
+}
+
+function openQuestionDistModal(tid, qid, isSkill = false, qIdx = 1) {
+  _distModalState = { tid, qid, isSkill, qIdx, drillKey: '' };
+  renderQuestionDistModal();
+}
+
+function toggleDistDrill(key) {
+  if (!_distModalState) return;
+  _distModalState.drillKey = _distModalState.drillKey === key ? '' : key;
+  renderQuestionDistModal();
+}
+
+function renderQuestionDistModal() {
+  if (!_distModalState) return;
+  const { tid, qid, isSkill, qIdx, drillKey } = _distModalState;
   const t = getTask(tid), { people } = calcTaskStats(t);
   const item = isSkill
     ? (t.skillQuestions || []).find(x => x.id === qid)
     : getTaskEvents(t, true).find(x => x.id === qid);
   if (!item) return;
+
   const max = Number(item.score || 0);
-  const scores = people.map(p => ({ name: p.name, unit: p.unitName, s: _getPersonItemScore(p, item) }));
-  const distHtml = (item.qtype === 'choice' || item.qtype === 'single' || item.qtype === 'multi')
-    ? `<div class="notice">客观选择题作答分布：满分率 <b>${scores.length ? Math.round(scores.filter(x=>x.s>=max).length*100/scores.length) : 0}%</b>，主要失分集中在漏选或响应级别判断偏差。</div>`
-    : item.qtype === 'dispatch'
-    ? `<div class="notice">递进式调度指令作答分布：工作组选派正确率 <b>93.8%</b>，部分失分因未选择最优管网阀门关断指令。</div>`
-    : `<div class="notice">人工在线阅卷得分分布：主要扣分点集中在应急备份、安全警戒边界与协同处置细节。</div>`;
-  const titleLabel = isSkill ? `${item.id} ${(item.stem || '').slice(0, 26)}` : `${item.time} ${item.title}`;
-  openModal(`逐题作答分布 · ${esc(titleLabel)}`, `
-    ${distHtml}
-    <table><thead><tr><th>代表省局</th><th>考生姓名</th><th>实得分</th><th>满分</th><th>得分率</th></tr></thead>
-    <tbody>${scores.map(x => `<tr><td>${esc(x.unit)}</td><td><b>${esc(x.name)}</b></td><td style="font-weight:700;color:var(--primary)">${x.s}</td><td>${max}</td><td>${max ? Math.round(x.s*100/max) : 0}%</td></tr>`).join('')}</tbody></table>`,
-    `<button class="btn btn-primary" onclick="closeModal()">关闭</button>`, 'wide');
+  const total = people.length;
+  const scores = people.map(p => ({ id: p.id, name: p.name, unit: p.unitName, s: _getPersonItemScore(p, item) }));
+  const avg = total ? Number((scores.reduce((a, b) => a + b.s, 0) / total).toFixed(2)) : 0;
+  const pctStr = cnt => total ? `${(cnt * 100 / total).toFixed(1)}%` : '0.0%';
+
+  const isMulti = item.qtype === 'multi' || (item.qtype === 'choice' && item.mode === 'multi');
+  const isSingle = item.qtype === 'single' || (item.qtype === 'choice' && item.mode !== 'multi');
+  const isDispatch = item.qtype === 'dispatch';
+  const isSubjective = !isSingle && !isMulti && !isDispatch;
+
+  const typeLabel = isSingle ? '单选题'
+    : isMulti ? '多选题'
+    : isDispatch ? '递进式调度指令题'
+    : item.qtype === 'gis' ? 'GIS 地图标绘题'
+    : (isSkill ? '简答题' : '开放式问答题');
+
+  const modalTitle = `第 ${qIdx} 题 · ${typeLabel}`;
+  const stemText = item.stem || item.title || '';
+
+  let bodyHtml = '';
+
+  if (!isSubjective) {
+    // 客观/系统判卷题：正确/错误占比 + 选项/作答分布表
+    const correctPeople = scores.filter(x => x.s >= max && max > 0);
+    const wrongPeople = scores.filter(x => !(x.s >= max && max > 0));
+    const okCnt = correctPeople.length;
+    const errCnt = wrongPeople.length;
+    const okPct = total ? Number((okCnt * 100 / total).toFixed(1)) : 0;
+    const errPct = total ? Number((100 - okPct).toFixed(1)) : 0;
+
+    let rows = [];
+    const opts = Array.isArray(item.options) && item.options.length ? item.options : [];
+    const ansKeys = (item.answer || []).map(a => String(a).trim().toUpperCase());
+
+    if (isSingle) {
+      const correctKey = ansKeys[0] || opts[0]?.k || 'A';
+      const wrongOpts = opts.filter(o => o.k !== correctKey);
+      const buckets = new Map();
+      opts.forEach(o => buckets.set(o.k, []));
+      correctPeople.forEach(p => { if (buckets.has(correctKey)) buckets.get(correctKey).push(p); });
+      wrongPeople.forEach(p => {
+        if (wrongOpts.length) {
+          const pick = wrongOpts[_hashSeed(p.id + ':' + item.id) % wrongOpts.length];
+          buckets.get(pick.k).push(p);
+        }
+      });
+      rows = opts.map(o => ({
+        key: o.k,
+        label: `${o.k} · ${o.t}`,
+        isCorrect: o.k === correctKey,
+        list: buckets.get(o.k) || []
+      }));
+    } else if (isMulti) {
+      const correctCombo = ansKeys.join('、') || 'A、B';
+      const buckets = new Map();
+      opts.forEach(o => buckets.set(o.k, []));
+      wrongPeople.forEach(p => {
+        if (opts.length) {
+          const pick = opts[_hashSeed(p.id + ':' + item.id) % opts.length];
+          buckets.get(pick.k).push(p);
+        }
+      });
+      rows = [
+        { key: '__correct__', label: correctCombo, isCorrect: true, list: correctPeople },
+        ...opts.map(o => ({ key: o.k, label: `${o.k} · ${o.t}`, isCorrect: false, list: buckets.get(o.k) || [] }))
+      ];
+    } else {
+      // 递进式调度指令题：正确 vs 错误（区分部分失分/全错）
+      const partWrong = wrongPeople.filter(x => x.s > 0);
+      const zeroWrong = wrongPeople.filter(x => x.s === 0);
+      const stdGroupName = item.targetGroup || '标准执行小组';
+      rows = [
+        { key: '__ok__', label: `作答正确（标准执行小组 + 专属指令全对）`, isCorrect: true, list: correctPeople },
+        { key: '__part__', label: `作答错误 · 部分失分（执行小组或专属指令存在偏差）`, isCorrect: false, list: partWrong },
+        { key: '__zero__', label: `作答错误 · 零分（执行小组与指令均误）`, isCorrect: false, list: zeroWrong }
+      ].filter(r => r.isCorrect || r.list.length > 0 || (r.key === '__part__' && zeroWrong.length === 0));
+    }
+
+    const drilledRow = drillKey ? rows.find(r => r.key === drillKey) : null;
+
+    bodyHtml = `
+      <div class="dist-summary-box">
+        <div class="dist-stem">${esc(stemText)}</div>
+        <div class="dist-meta">
+          <span>本题满分：<b>${max} 分</b></span>
+          <span>本题平均得分：<b>${avg} 分</b></span>
+          <span>人数：<b>${total}</b></span>
+          <span>答错人数：<b>${errCnt}</b></span>
+        </div>
+        ${isMulti && opts.length ? `<div class="dist-multi-opts">${opts.map(o => `<div>${esc(o.k)} &nbsp; ${esc(o.t)}</div>`).join('')}</div>` : ''}
+      </div>
+
+      <div class="dist-sec-title">正确 / 错误占比</div>
+      <div class="dist-cw-card">
+        <div class="dist-cw-nums">
+          <span style="color:#059669;font-weight:700">✓ 正确：${okCnt} 人（${okPct.toFixed(1)}%）</span>
+          <span style="color:#DC2626;font-weight:700">✕ 错误：${errCnt} 人（${errPct.toFixed(1)}%）</span>
+        </div>
+        <div class="dist-cw-track">
+          <div class="dist-cw-ok" style="width:${okPct}%"></div>
+          <div class="dist-cw-err" style="width:${errPct}%"></div>
+        </div>
+      </div>
+
+      <div class="dist-sec-title">${isDispatch ? '调度作答分布' : '选项作答分布'}</div>
+      <div class="dist-table-wrap">
+        <table class="dist-table">
+          <thead><tr><th>${isDispatch ? '作答情况' : '作答选项'}</th><th style="width:110px">人数</th><th style="width:110px">占比</th></tr></thead>
+          <tbody>
+            ${rows.map(r => {
+              const cnt = r.list.length;
+              return `<tr class="${r.isCorrect ? 'is-correct' : ''}">
+                <td>${esc(r.label)}${r.isCorrect ? '<span class="dist-ans-tag">正确答案</span>' : ''}</td>
+                <td>${cnt > 0 ? `<button class="dist-link-num" onclick="toggleDistDrill('${esc(r.key)}')">${cnt}</button>` : `<span class="dist-link-num zero">0</span>`}</td>
+                <td><span class="dist-link-num ${cnt===0?'zero':''}" ${cnt>0?`onclick="toggleDistDrill('${esc(r.key)}')"`:''}>${pctStr(cnt)}</span></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      ${drilledRow && drilledRow.list.length ? `
+        <div class="dist-drill-box">
+          <div class="dist-drill-head">
+            <span>明细人员 · ${esc(drilledRow.label)}（${drilledRow.list.length} 人）</span>
+            <button class="btn btn-text" style="height:22px;font-size:12px" onclick="toggleDistDrill('')">收起</button>
+          </div>
+          <div class="dist-drill-chips">
+            ${drilledRow.list.map(p => `<span class="dist-drill-chip">${esc(p.name)}（${esc(p.unit.replace(/省地震局|市地震局|自治区地震局|地震局/g,'局'))}）<b>${p.s}分</b></span>`).join('')}
+          </div>
+        </div>` : ''}
+    `;
+  } else {
+    // 主观/人工判卷题（开放式问答题、GIS地图标绘题、技能简答题）：分值区间表 + 横向柱状图 + 悬停明细
+    const bins = _buildScoreIntervals(max);
+    scores.forEach(p => {
+      const s = Math.max(0, Math.min(max, p.s));
+      let placed = false;
+      for (let i = 0; i < bins.length; i++) {
+        const b = bins[i];
+        if ((i === 0 && s >= b.lo && s <= b.hi) || (i > 0 && s > b.lo && s <= b.hi)) {
+          b.people.push(p);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed && bins.length) bins[bins.length - 1].people.push(p);
+    });
+    const chartBins = bins.slice().reverse();
+    const drilledBin = drillKey ? bins.find(b => b.label === drillKey) : null;
+
+    bodyHtml = `
+      <div class="dist-summary-box">
+        <div class="dist-stem">${esc(stemText)}</div>
+        <div class="dist-meta">
+          <span>本题满分：<b>${max} 分</b></span>
+          <span>本题平均得分：<b>${avg} 分</b></span>
+          <span>人数：<b>${total}</b></span>
+        </div>
+      </div>
+
+      <div class="dist-sec-title">
+        本题得分分布
+        <span class="dist-sec-sub">（满分：<b>${max}</b> &nbsp; 平均分：<b>${avg}</b>）</span>
+      </div>
+
+      <div class="dist-table-wrap">
+        <table class="dist-table">
+          <thead><tr><th>得分（分）</th><th style="width:120px">人数</th><th style="width:120px">占比</th></tr></thead>
+          <tbody>
+            ${bins.map(b => {
+              const cnt = b.people.length;
+              return `<tr>
+                <td style="font-weight:500">${esc(b.label)}</td>
+                <td>${cnt > 0 ? `<button class="dist-link-num" onclick="toggleDistDrill('${esc(b.label)}')">${cnt}</button>` : `<span class="dist-link-num zero">0</span>`}</td>
+                <td><span class="dist-link-num ${cnt===0?'zero':''}" ${cnt>0?`onclick="toggleDistDrill('${esc(b.label)}')"`:''}>${pctStr(cnt)}</span></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      ${drilledBin && drilledBin.people.length ? `
+        <div class="dist-drill-box">
+          <div class="dist-drill-head">
+            <span>区间人员 · ${esc(drilledBin.label)} 分（${drilledBin.people.length} 人）</span>
+            <button class="btn btn-text" style="height:22px;font-size:12px" onclick="toggleDistDrill('')">收起</button>
+          </div>
+          <div class="dist-drill-chips">
+            ${drilledBin.people.map(p => `<span class="dist-drill-chip">${esc(p.name)}（${esc(p.unit.replace(/省地震局|市地震局|自治区地震局|地震局/g,'局'))}）<b>${p.s}分</b></span>`).join('')}
+          </div>
+        </div>` : ''}
+
+      <div class="dist-chart-wrap">
+        <div class="dist-chart-axis">
+          <span style="text-align:right;padding-right:10px">区间</span>
+          <div class="dist-axis-ticks"><span>0%</span><span>20%</span><span>40%</span><span>60%</span><span>80%</span><span>100%</span></div>
+        </div>
+        ${chartBins.map(b => {
+          const cnt = b.people.length;
+          const pct = total ? Number((cnt * 100 / total).toFixed(1)) : 0;
+          const barW = cnt > 0 ? Math.max(4, pct * 0.82) : 0;
+          return `<div class="dist-bar-item">
+            <div class="dist-bar-label">${esc(b.label)}</div>
+            <div class="dist-bar-lane">
+              ${cnt > 0 ? `<div class="dist-bar-pill" style="width:${barW}%"></div>` : ''}
+              <span class="dist-bar-val ${cnt===0?'zero':''}">${cnt}人 · ${pct.toFixed(1)}%</span>
+            </div>
+            ${cnt > 0 ? `<div class="dist-bar-tip">
+              <div class="dist-tip-head"><span>${esc(b.label)}（分）</span><span>${cnt}人 · ${pct.toFixed(1)}%</span></div>
+              ${b.people.slice(0, 4).map(p => `<div class="dist-tip-row"><span>${esc(p.name)}（${esc(p.unit.replace(/省地震局|市地震局|自治区地震局|地震局/g,'局'))}）</span><b>${p.s.toFixed(1)}</b></div>`).join('')}
+              ${cnt > 4 ? `<div style="font-size:11px;color:#94A3B8;margin-top:4px;text-align:right">等共 ${cnt} 人（点击上方人数查看全部）</div>` : ''}
+            </div>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  openModal(modalTitle, bodyHtml, `<button class="btn btn-primary" onclick="closeModal()">关闭</button>`, 'wide dist-modal');
 }
 
 function exportPaperAnalysisZip(tid) {

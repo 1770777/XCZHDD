@@ -954,7 +954,8 @@ let SHARED_EXAM_META = {
           ecoLoss: String(sc.loss?.ecoLoss ?? tpl.loss.ecoLoss)
         },
         facilities: tpl.facilities,
-        groups: grps.length ? grps : tpl.groups
+        groups: grps.length ? grps : tpl.groups,
+        customLayers: Array.isArray(sc.customLayers) ? sc.customLayers : []
       });
 
       const scEvs = (sc.events || []).filter(e => e.qtype !== 'banner');
@@ -1022,6 +1023,7 @@ function initCandidateState() {
     bannerDismissedFor: {},
     bannerLog: [],
     layers: { vi: true, vii: true, viii: true, ix: false, faultH: true, faultL: false, popGrid: true, bldGrid: true, groups: true },
+    customLayersOn: {},
     facilitiesOn: { hospital: false, school: false, railway: true, bridge: false, reservoir: false, pipeline: true },
     gisTool: '', // '' | point | line | poly | dist | area
     tempPts: [], // 正在绘制的折线/多边形临时点
@@ -1336,6 +1338,13 @@ function renderExam() {
               ${[['faultH','全新世活动断层','#ef4444'],['faultL','晚更新世断层','#a855f7'],['popGrid','人口格网分布图','#38bdf8'],['bldGrid','建筑物格网分布','#fbbf24'],['groups','应急工作组驻地','#10b981']].map(([k,n,col]) => `
                 <label class="layer-row"><span><i class="layer-dot" style="background:${col}"></i>${n}</span><input type="checkbox" ${CS.layers[k]?'checked':''} onchange="CS.layers['${k}']=this.checked;render()"></label>
               `).join('')}
+              ${(sc.customLayers && sc.customLayers.length) ? `
+                <div class="layer-sec-title">已上传自定义专题图层（${sc.customLayers.length}）</div>
+                ${sc.customLayers.map(cl => {
+                  const isOn = (CS.customLayersOn && CS.customLayersOn[cl.id] !== undefined) ? CS.customLayersOn[cl.id] : (cl.visible !== false);
+                  return `<label class="layer-row"><span><i class="layer-dot" style="background:${cl.color||'#38bdf8'}"></i>${esc(cl.name)}</span><input type="checkbox" ${isOn?'checked':''} onchange="CS.customLayersOn=CS.customLayersOn||{};CS.customLayersOn['${cl.id}']=this.checked;save();render()"></label>`;
+                }).join('')}
+              ` : ''}
             </div>` : ''}
         </div>
 
@@ -1708,6 +1717,26 @@ function renderGisSvg(sc, q, stage) {
               <polyline points="${pts.map(p=>`${p.x},${p.y}`).join(' ')}" fill="none" stroke="${fl.color}" stroke-width="1.9" stroke-dasharray="8,4" opacity="0.88"/>
               <text x="${mid.x+8}" y="${mid.y-6}" fill="${fl.color}" font-size="10" font-weight="600" class="gis-label-halo">${esc(fl.name)}</text>
             </g>`;
+          }).join('')}
+
+          <!-- 管理端自由上传的自定义专题图层要素 -->
+          ${(sc.customLayers || []).map(cl => {
+            const isOn = (CS.customLayersOn && CS.customLayersOn[cl.id] !== undefined) ? CS.customLayersOn[cl.id] : (cl.visible !== false);
+            if (!isOn || !Array.isArray(cl.shapes) || !cl.shapes.length) return '';
+            const col = cl.color || '#38bdf8';
+            return cl.shapes.map(sh => {
+              const pts = (sh.coords || []).map(([lng, lat]) => projectToMap(sc, lng, lat));
+              if (sh.type === 'poly' && pts.length >= 3) {
+                return `<polygon points="${pts.map(p=>`${p.x},${p.y}`).join(' ')}" fill="${col}" fill-opacity="0.2" stroke="${col}" stroke-width="1.6"/>`;
+              }
+              if (sh.type === 'line' && pts.length >= 2) {
+                return `<polyline points="${pts.map(p=>`${p.x},${p.y}`).join(' ')}" fill="none" stroke="${col}" stroke-width="2.2" stroke-dasharray="7,4"/>`;
+              }
+              if (sh.type === 'point' && pts[0]) {
+                return `<g><circle cx="${pts[0].x}" cy="${pts[0].y}" r="4.6" fill="${col}" stroke="#ffffff" stroke-width="1.4"/><text x="${pts[0].x+8}" y="${pts[0].y+3.5}" fill="#f8fafc" font-size="10.5" font-weight="600" class="gis-label-halo">${esc(sh.name || cl.name)}</text></g>`;
+              }
+              return '';
+            }).join('');
           }).join('')}
 
           <!-- 重要承灾体点位（精致 8px 点位 + 10.5px 描边小文案） -->

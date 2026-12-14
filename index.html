@@ -1455,45 +1455,20 @@ function getSceneScoreSum(task) {
 
 const STORAGE_KEY = 'eq_cmd_admin_v2_2_20261211';
 
-/* =========================== 管理端 V2.0 专题图层配置与上传引擎 =========================== */
-const THEMATIC_LAYER_DEFS = [
-  { key: 'vi',         group: '等震线烈度圈',   name: 'Ⅵ度烈度圈',     color: '#60A5FA', fmt: 'GeoJSON / SHP.zip' },
-  { key: 'vii',        group: '等震线烈度圈',   name: 'Ⅶ度烈度圈',     color: '#FB923C', fmt: 'GeoJSON / SHP.zip' },
-  { key: 'viii',       group: '等震线烈度圈',   name: 'Ⅷ度烈度圈',     color: '#EF4444', fmt: 'GeoJSON / SHP.zip' },
-  { key: 'ix',         group: '等震线烈度圈',   name: 'Ⅸ度烈度圈',     color: '#B91C1C', fmt: 'GeoJSON / SHP.zip' },
-  { key: 'faultH',     group: '活动断层与格网', name: '全新世活动断层', color: '#F43F5E', fmt: 'GeoJSON / SHP.zip' },
-  { key: 'faultL',     group: '活动断层与格网', name: '晚更新世断层',   color: '#A855F7', fmt: 'GeoJSON / SHP.zip' },
-  { key: 'popGrid',    group: '活动断层与格网', name: '人口格网分布图', color: '#38BDF8', fmt: 'GeoJSON / GeoTIFF' },
-  { key: 'bldGrid',    group: '活动断层与格网', name: '建筑物格网分布', color: '#FBBF24', fmt: 'GeoJSON / GeoTIFF' },
-  { key: 'facilities', group: '重要承灾体图层', name: '医院/学校/铁路/桥梁/水库/管网', color: '#2DD4BF', fmt: 'GeoJSON / CSV' }
-];
+/* =========================== 管理端 V2.0 自由专题图层上传与同步引擎 =========================== */
+const CUSTOM_LAYER_PALETTE = ['#38BDF8', '#F43F5E', '#10B981', '#F59E0B', '#A855F7', '#EC4899', '#14B8A6', '#60A5FA'];
 
 function ensureSceneLayerMeta(sc) {
   if (!sc.layers) sc.layers = { vi: true, vii: true, viii: true, ix: false, faultH: true, faultL: false, popGrid: true, bldGrid: true, facilities: true };
   if (sc.layers.fault && sc.layers.faultH === undefined) sc.layers.faultH = true;
-  if (!sc.layerFiles) sc.layerFiles = {};
+  if (!Array.isArray(sc.customLayers)) sc.customLayers = [];
   return sc;
-}
-
-function matchLayerKeyFromMeta(fileName, jsonObj) {
-  if (jsonObj && jsonObj.layerKey && THEMATIC_LAYER_DEFS.some(d => d.key === jsonObj.layerKey)) return jsonObj.layerKey;
-  const n = String(fileName || '').toLowerCase();
-  if (n.includes('ix') || n.includes('Ⅸ') || n.includes('9度')) return 'ix';
-  if (n.includes('viii') || n.includes('Ⅷ') || n.includes('8度')) return 'viii';
-  if (n.includes('vii') || n.includes('Ⅶ') || n.includes('7度')) return 'vii';
-  if (n.includes('vi') || n.includes('Ⅵ') || n.includes('6度')) return 'vi';
-  if (n.includes('holocene') || n.includes('faulth') || n.includes('全新世')) return 'faultH';
-  if (n.includes('late') || n.includes('faultl') || n.includes('晚更新')) return 'faultL';
-  if (n.includes('pop') || n.includes('人口')) return 'popGrid';
-  if (n.includes('bld') || n.includes('建筑')) return 'bldGrid';
-  if (n.includes('facil') || n.includes('承灾')) return 'facilities';
-  return '';
 }
 
 function extractGeoJsonPreviewSummary(jsonObj) {
   const feats = Array.isArray(jsonObj?.features) ? jsonObj.features : (jsonObj?.type === 'Feature' ? [jsonObj] : []);
   const shapes = [];
-  feats.slice(0, 40).forEach(f => {
+  feats.slice(0, 60).forEach(f => {
     const g = f?.geometry;
     if (!g || !g.coordinates) return;
     if (g.type === 'Point') shapes.push({ type: 'point', coords: [g.coordinates], name: f.properties?.name || '' });
@@ -1504,81 +1479,117 @@ function extractGeoJsonPreviewSummary(jsonObj) {
   return { count: feats.length, shapes };
 }
 
-async function handleSingleLayerUpload(layerKey, inp) {
-  const f = inp.files && inp.files[0];
-  if (!f) return;
+function _stripLayerExt(fname) {
+  return String(fname || '自定义图层').split('/').pop().replace(/\.(geo)?json$|\.(shp\.)?zip$|\.(kml|kmz|tif|tiff|csv|shp)$/i, '');
+}
+
+async function handleFreeLayerUpload(inp) {
+  const files = Array.from(inp.files || []);
+  if (!files.length) return;
   const sc = ensureSceneLayerMeta(curScene());
-  const lower = f.name.toLowerCase();
-  let count = 1, shapes = [];
+  let addedCnt = 0;
   try {
-    if (lower.endsWith('.geojson') || lower.endsWith('.json')) {
-      const obj = JSON.parse(await f.text());
-      const parsed = extractGeoJsonPreviewSummary(obj);
-      count = parsed.count || 1;
-      shapes = parsed.shapes;
+    for (const f of files) {
+      const lower = f.name.toLowerCase();
+      if (lower.endsWith('.zip')) {
+        let extracted = 0;
+        try {
+          const entries = await _unzipEntries(await f.arrayBuffer());
+          for (const [entryName, u8] of Object.entries(entries)) {
+            if (entryName.startsWith('__MACOSX/') || entryName.endsWith('/')) continue;
+            const el = entryName.toLowerCase();
+            if (!el.endsWith('.geojson') && !el.endsWith('.json')) continue;
+            const obj = JSON.parse(_DEC.decode(u8));
+            const parsed = extractGeoJsonPreviewSummary(obj);
+            const idx = sc.customLayers.length;
+            sc.customLayers.push({
+              id: 'cl-' + Date.now() + '-' + idx + '-' + Math.random().toString(16).slice(2, 5),
+              name: (obj.name || _stripLayerExt(entryName)).trim(),
+              fileName: entryName.split('/').pop(),
+              color: CUSTOM_LAYER_PALETTE[idx % CUSTOM_LAYER_PALETTE.length],
+              visible: true,
+              sizeKb: Math.max(0.1, Number((u8.byteLength / 1024).toFixed(1))),
+              count: parsed.count || 1,
+              shapes: parsed.shapes,
+              uploadedAt: new Date().toTimeString().slice(0, 8)
+            });
+            extracted++;
+            addedCnt++;
+          }
+        } catch (e) {}
+        if (!extracted) {
+          const idx = sc.customLayers.length;
+          sc.customLayers.push({
+            id: 'cl-' + Date.now() + '-' + idx,
+            name: _stripLayerExt(f.name),
+            fileName: f.name,
+            color: CUSTOM_LAYER_PALETTE[idx % CUSTOM_LAYER_PALETTE.length],
+            visible: true,
+            sizeKb: Math.max(0.1, Number((f.size / 1024).toFixed(1))),
+            count: 1,
+            shapes: [],
+            uploadedAt: new Date().toTimeString().slice(0, 8)
+          });
+          addedCnt++;
+        }
+      } else if (lower.endsWith('.geojson') || lower.endsWith('.json')) {
+        const obj = JSON.parse(await f.text());
+        const parsed = extractGeoJsonPreviewSummary(obj);
+        const idx = sc.customLayers.length;
+        sc.customLayers.push({
+          id: 'cl-' + Date.now() + '-' + idx,
+          name: (obj.name || _stripLayerExt(f.name)).trim(),
+          fileName: f.name,
+          color: CUSTOM_LAYER_PALETTE[idx % CUSTOM_LAYER_PALETTE.length],
+          visible: true,
+          sizeKb: Math.max(0.1, Number((f.size / 1024).toFixed(1))),
+          count: parsed.count || 1,
+          shapes: parsed.shapes,
+          uploadedAt: new Date().toTimeString().slice(0, 8)
+        });
+        addedCnt++;
+      } else {
+        const idx = sc.customLayers.length;
+        sc.customLayers.push({
+          id: 'cl-' + Date.now() + '-' + idx,
+          name: _stripLayerExt(f.name),
+          fileName: f.name,
+          color: CUSTOM_LAYER_PALETTE[idx % CUSTOM_LAYER_PALETTE.length],
+          visible: true,
+          sizeKb: Math.max(0.1, Number((f.size / 1024).toFixed(1))),
+          count: 1,
+          shapes: [],
+          uploadedAt: new Date().toTimeString().slice(0, 8)
+        });
+        addedCnt++;
+      }
     }
-    sc.layerFiles[layerKey] = {
-      fileName: f.name,
-      sizeKb: Math.max(0.1, Number((f.size / 1024).toFixed(1))),
-      count, shapes,
-      uploadedAt: new Date().toTimeString().slice(0, 8)
-    };
-    sc.layers[layerKey] = true;
     save(); render();
-    const def = THEMATIC_LAYER_DEFS.find(d => d.key === layerKey);
-    toast(`已上传「${def?.name || layerKey}」：${f.name}（解析 ${count} 个地理要素）`);
+    toast(`已上传 ${addedCnt} 个专题图层，考生端将自动同步展示`);
   } catch (err) {
-    toast(`图层解析失败（${f.name}）：${err.message}`);
+    toast(`图层上传解析失败：${err.message}`);
   } finally {
     inp.value = '';
   }
 }
 
-async function handleBatchLayerZipUpload(inp) {
-  const f = inp.files && inp.files[0];
-  if (!f) return;
+function removeCustomLayer(lid) {
   const sc = ensureSceneLayerMeta(curScene());
-  try {
-    const entries = await _unzipEntries(await f.arrayBuffer());
-    let matchedCnt = 0, totalFeats = 0;
-    const unmatched = [];
-    for (const [name, u8] of Object.entries(entries)) {
-      if (name.startsWith('__MACOSX/') || name.endsWith('/')) continue;
-      const lower = name.toLowerCase();
-      if (!lower.endsWith('.geojson') && !lower.endsWith('.json')) continue;
-      const obj = JSON.parse(_DEC.decode(u8));
-      const key = matchLayerKeyFromMeta(name, obj);
-      if (!key) { unmatched.push(name); continue; }
-      const parsed = extractGeoJsonPreviewSummary(obj);
-      sc.layerFiles[key] = {
-        fileName: name.split('/').pop(),
-        sizeKb: Math.max(0.1, Number((u8.byteLength / 1024).toFixed(1))),
-        count: parsed.count || 1,
-        shapes: parsed.shapes,
-        uploadedAt: new Date().toTimeString().slice(0, 8)
-      };
-      sc.layers[key] = true;
-      matchedCnt++;
-      totalFeats += (parsed.count || 1);
-    }
-    if (!matchedCnt) {
-      toast('压缩包中未识别到匹配的 .geojson 专题图层文件');
-    } else {
-      save(); render();
-      toast(`批量导入成功：已解析 ${matchedCnt} 个专题图层（共 ${totalFeats} 个要素）并叠加至预览地图`);
-    }
-  } catch (err) {
-    toast('专题图层包解析失败：' + err.message);
-  } finally {
-    inp.value = '';
-  }
-}
-
-function removeSceneLayerFile(layerKey) {
-  const sc = ensureSceneLayerMeta(curScene());
-  delete sc.layerFiles[layerKey];
+  sc.customLayers = sc.customLayers.filter(x => x.id !== lid);
   save(); render();
-  toast('已移除自定义图层文件（回退使用内置默认图层）');
+  toast('已移除该专题图层');
+}
+
+function toggleCustomLayerVisible(lid, on) {
+  const sc = ensureSceneLayerMeta(curScene());
+  const item = sc.customLayers.find(x => x.id === lid);
+  if (item) { item.visible = !!on; save(); render(); }
+}
+
+function renameCustomLayer(lid, val) {
+  const sc = ensureSceneLayerMeta(curScene());
+  const item = sc.customLayers.find(x => x.id === lid);
+  if (item) { item.name = val; save(); }
 }
 
 function dlThematicLayerSampleZip() {
@@ -1592,21 +1603,18 @@ function dlThematicLayerSampleZip() {
     }
     return [pts];
   };
-  const mk = (layerKey, name, features) => JSON.stringify({ type: 'FeatureCollection', layerKey, name, features }, null, 2);
+  const mk = (name, features) => JSON.stringify({ type: 'FeatureCollection', name, features }, null, 2);
   downloadZip('现场指挥调度_专题图层示例包.zip', {
-    'vi_烈度圈.geojson': mk('vi', 'Ⅵ度烈度圈', [{ type: 'Feature', properties: { name: 'Ⅵ度烈度圈' }, geometry: { type: 'Polygon', coordinates: ring(0.15, 0.09) } }]),
-    'vii_烈度圈.geojson': mk('vii', 'Ⅶ度烈度圈', [{ type: 'Feature', properties: { name: 'Ⅶ度烈度圈' }, geometry: { type: 'Polygon', coordinates: ring(0.10, 0.06) } }]),
-    'viii_烈度圈.geojson': mk('viii', 'Ⅷ度烈度圈', [{ type: 'Feature', properties: { name: 'Ⅷ度烈度圈' }, geometry: { type: 'Polygon', coordinates: ring(0.055, 0.032) } }]),
-    'ix_烈度圈.geojson': mk('ix', 'Ⅸ度烈度圈', [{ type: 'Feature', properties: { name: 'Ⅸ度烈度圈' }, geometry: { type: 'Polygon', coordinates: ring(0.025, 0.015) } }]),
-    'fault_holocene_全新世活动断层.geojson': mk('faultH', '全新世活动断层', [{ type: 'Feature', properties: { name: '主断裂带' }, geometry: { type: 'LineString', coordinates: [[cx-0.14, cy-0.08], [cx, cy+0.01], [cx+0.14, cy+0.09]] } }]),
-    'fault_late_晚更新世断层.geojson': mk('faultL', '晚更新世断层', [{ type: 'Feature', properties: { name: '次级断裂' }, geometry: { type: 'LineString', coordinates: [[cx-0.10, cy+0.08], [cx+0.11, cy-0.06]] } }]),
-    'pop_grid_人口格网分布.geojson': mk('popGrid', '人口格网分布图', [{ type: 'Feature', properties: { density: 9600 }, geometry: { type: 'Polygon', coordinates: [[[cx-0.03,cy-0.02],[cx+0.03,cy-0.02],[cx+0.03,cy+0.02],[cx-0.03,cy+0.02],[cx-0.03,cy-0.02]]] } }]),
-    'bld_grid_建筑物格网分布.geojson': mk('bldGrid', '建筑物格网分布', [{ type: 'Feature', properties: { count: 520 }, geometry: { type: 'Polygon', coordinates: [[[cx-0.02,cy-0.015],[cx+0.04,cy-0.015],[cx+0.04,cy+0.025],[cx-0.02,cy+0.025],[cx-0.02,cy-0.015]]] } }]),
-    'facilities_重要承灾体点位.geojson': mk('facilities', '重要承灾体点位', [
-      { type: 'Feature', properties: { type: 'hospital', name: '中心医院' }, geometry: { type: 'Point', coordinates: [cx-0.06, cy+0.04] } },
-      { type: 'Feature', properties: { type: 'pipeline', name: '主干燃气管网' }, geometry: { type: 'Point', coordinates: [cx+0.03, cy+0.01] } }
+    '应急避难场所分布.geojson': mk('应急避难场所分布', [
+      { type: 'Feature', properties: { name: '滨海体育中心避难所' }, geometry: { type: 'Point', coordinates: [cx-0.05, cy+0.03] } },
+      { type: 'Feature', properties: { name: '第一中学应急广场' }, geometry: { type: 'Point', coordinates: [cx+0.04, cy-0.03] } }
     ]),
-    'README_专题图层上传说明.txt': '可直接将本压缩包上传至管理端「步骤3 -> 1.场景基本信息与图层 -> 批量上传专题图层包」。\r\n'
+    '高危燃气管网缓冲区.geojson': mk('高危燃气管网缓冲区', [
+      { type: 'Feature', properties: { name: '燃气高危警戒区' }, geometry: { type: 'Polygon', coordinates: ring(0.06, 0.035) } }
+    ]),
+    '主干抢通生命线通道.geojson': mk('主干抢通生命线通道', [
+      { type: 'Feature', properties: { name: '应急绿色通道' }, geometry: { type: 'LineString', coordinates: [[cx-0.12, cy-0.06], [cx, cy+0.01], [cx+0.12, cy+0.07]] } }
+    ])
   });
 }
 
@@ -1617,25 +1625,24 @@ function renderAdminScenePreviewMap(sc, ed) {
     Number((300 + (Number(lng) - cx) * 1450).toFixed(1)),
     Number((180 - (Number(lat) - cy) * 1750).toFixed(1))
   ];
-  const uploadedGeoSvg = THEMATIC_LAYER_DEFS.map(def => {
-    const lf = sc.layerFiles?.[def.key];
-    if (!sc.layers[def.key] || !lf || !lf.shapes || !lf.shapes.length) return '';
-    return lf.shapes.map(sh => {
+  const customList = sc.customLayers || [];
+  const uploadedGeoSvg = customList.map(cl => {
+    if (!cl.visible || !cl.shapes || !cl.shapes.length) return '';
+    return cl.shapes.map(sh => {
       const pts = sh.coords.map(([lng, lat]) => proj(lng, lat));
       if (sh.type === 'poly') {
-        return `<polygon points="${pts.map(p=>p.join(',')).join(' ')}" fill="${def.color}" fill-opacity="0.18" stroke="${def.color}" stroke-width="1.4"/>`;
+        return `<polygon points="${pts.map(p=>p.join(',')).join(' ')}" fill="${cl.color}" fill-opacity="0.18" stroke="${cl.color}" stroke-width="1.5"/>`;
       }
       if (sh.type === 'line') {
-        return `<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${def.color}" stroke-width="2" stroke-dasharray="6,4"/>`;
+        return `<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${cl.color}" stroke-width="2.1" stroke-dasharray="6,4"/>`;
       }
       if (sh.type === 'point' && pts[0]) {
-        return `<g><circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="4" fill="${def.color}" stroke="#fff" stroke-width="1.2"/><text x="${pts[0][0]+6}" y="${pts[0][1]+3}" fill="#E2E8F0" font-size="10">${esc(sh.name)}</text></g>`;
+        return `<g><circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="4.2" fill="${cl.color}" stroke="#fff" stroke-width="1.2"/><text x="${pts[0][0]+6}" y="${pts[0][1]+3}" fill="#E2E8F0" font-size="10">${esc(sh.name || cl.name)}</text></g>`;
       }
       return '';
     }).join('');
   }).join('');
 
-  const uploadedCnt = Object.keys(sc.layerFiles || {}).length;
   return `
     <div class="mini-map-box">
       <svg viewBox="0 0 600 360" style="width:100%;height:265px;display:block;cursor:${ed?'crosshair':'default'}" onclick="${ed?'pickSceneEpicenter(event)':''}">
@@ -1647,22 +1654,15 @@ function renderAdminScenePreviewMap(sc, ed) {
           ${[100,200,300,400,500].map(x=>`<line x1="${x}" y1="0" x2="${x}" y2="360"/>`).join('')}
           ${[60,120,180,240,300].map(y=>`<line x1="0" y1="${y}" x2="600" y2="${y}"/>`).join('')}
         </g>
-        <!-- 精细暗夜地理水系与主干路网底图 -->
         <path d="M470,0 Q455,95 495,180 T535,360 L600,360 L600,0 Z" fill="rgba(14,58,104,0.45)" stroke="rgba(56,189,248,0.32)" stroke-width="1"/>
         <path d="M0,190 Q170,175 320,188 T525,212" fill="none" stroke="rgba(56,189,248,0.35)" stroke-width="4"/>
         <path d="M40,60 Q240,140 500,260" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="1.5"/>
         <path d="M120,340 Q280,200 440,30" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="1.5"/>
-
-        <!-- 默认烈度圈（若未上传自定义GeoJSON则用默认示意） -->
-        ${sc.layers.vi && !sc.layerFiles?.vi ? `<ellipse cx="300" cy="180" rx="180" ry="110" transform="rotate(-22 300 180)" fill="rgba(96,165,250,0.08)" stroke="rgba(96,165,250,0.55)" stroke-width="1.2" stroke-dasharray="5,3"/>` : ''}
-        ${sc.layers.vii && !sc.layerFiles?.vii ? `<ellipse cx="300" cy="180" rx="115" ry="70" transform="rotate(-22 300 180)" fill="rgba(251,146,60,0.12)" stroke="rgba(251,146,60,0.7)" stroke-width="1.2"/>` : ''}
-        ${sc.layers.viii && !sc.layerFiles?.viii ? `<ellipse cx="300" cy="180" rx="62" ry="38" transform="rotate(-22 300 180)" fill="rgba(239,68,68,0.2)" stroke="#FCA5A5" stroke-width="1.3"/>` : ''}
-        ${(sc.layers.faultH || sc.layers.fault) && !sc.layerFiles?.faultH ? `<path d="M95,295 Q280,195 505,75" fill="none" stroke="#F43F5E" stroke-width="1.8" stroke-dasharray="7,4"/>` : ''}
-
-        <!-- 已上传真实 GeoJSON 要素叠加渲染 -->
+        <ellipse cx="300" cy="180" rx="180" ry="110" transform="rotate(-22 300 180)" fill="rgba(96,165,250,0.08)" stroke="rgba(96,165,250,0.55)" stroke-width="1.2" stroke-dasharray="5,3"/>
+        <ellipse cx="300" cy="180" rx="115" ry="70" transform="rotate(-22 300 180)" fill="rgba(251,146,60,0.12)" stroke="rgba(251,146,60,0.7)" stroke-width="1.2"/>
+        <ellipse cx="300" cy="180" rx="62" ry="38" transform="rotate(-22 300 180)" fill="rgba(239,68,68,0.2)" stroke="#FCA5A5" stroke-width="1.3"/>
+        <path d="M95,295 Q280,195 505,75" fill="none" stroke="#F43F5E" stroke-width="1.8" stroke-dasharray="7,4"/>
         ${uploadedGeoSvg}
-
-        <!-- 震中精致星标 -->
         <circle cx="300" cy="180" r="14" fill="rgba(239,68,68,0.18)" stroke="rgba(248,113,113,0.65)" stroke-width="1"/>
         <circle cx="300" cy="180" r="5" fill="#EF4444" stroke="#FFFFFF" stroke-width="1.6"/>
         <rect x="310" y="168" width="96" height="20" rx="4" fill="rgba(6,18,36,0.88)" stroke="#F87171" stroke-width="0.9"/>
@@ -1670,7 +1670,7 @@ function renderAdminScenePreviewMap(sc, ed) {
       </svg>
       <div class="map-legend-overlay" style="right:8px;justify-content:space-between">
         <span>● 震中 (${sc.quake.lng}°E, ${sc.quake.lat}°N)</span>
-        <span>已上传自定义专题图层：<b>${uploadedCnt} / ${THEMATIC_LAYER_DEFS.length}</b></span>
+        <span>已上传自定义专题图层：<b>${customList.length} 个</b></span>
       </div>
     </div>`;
 }
@@ -1678,53 +1678,45 @@ function renderAdminScenePreviewMap(sc, ed) {
 function renderThematicLayerManager(sc, ed) {
   ensureSceneLayerMeta(sc);
   const dis = ed ? '' : 'disabled';
-  const groups = ['等震线烈度圈', '活动断层与格网', '重要承灾体图层'];
-  const uploadedCnt = Object.keys(sc.layerFiles || {}).length;
+  const list = sc.customLayers || [];
 
   return `
     <div class="layer-mgr-card">
       <div class="layer-mgr-head">
         <div>
-          <strong style="font-size:14px;color:#0F1A30">专题图层配置与上传（与考生端「专题图层」1:1 同步）</strong>
-          <span class="pill ${uploadedCnt?'pill-green':'pill-blue'}" style="margin-left:8px">已上传 ${uploadedCnt} / ${THEMATIC_LAYER_DEFS.length} 个图层</span>
+          <strong style="font-size:14px;color:#0F1A30">专题图层上传（不限定内容 · 传什么考生端图层即同步多什么）</strong>
+          <span class="pill ${list.length?'pill-green':'pill-blue'}" style="margin-left:8px">已上传 ${list.length} 个图层</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-outline btn-sm" onclick="dlThematicLayerSampleZip()">↓ 下载专题图层示例包 (.zip)</button>
-          ${ed ? `<label class="btn btn-primary btn-sm" style="cursor:pointer">↑ 批量上传专题图层包 (.zip)
-            <input id="inp-batch-layers-zip" type="file" accept=".zip" style="display:none" onchange="handleBatchLayerZipUpload(this)">
-          </label>` : ''}
+          <button class="btn btn-outline btn-sm" onclick="dlThematicLayerSampleZip()">↓ 下载示例图层包 (.zip)</button>
         </div>
       </div>
-      ${groups.map(gName => {
-        const defs = THEMATIC_LAYER_DEFS.filter(d => d.group === gName);
-        return `<div class="layer-grp-section">
-          <div class="layer-grp-title"><span>■</span><span>${gName}</span></div>
-          <div class="layer-upload-grid">
-            ${defs.map(d => {
-              const lf = sc.layerFiles?.[d.key];
-              const isOn = !!sc.layers[d.key];
-              return `<div class="layer-upload-row ${lf?'has-file':''}">
-                <div class="layer-upload-left">
-                  <input type="checkbox" title="考生端默认叠加开启" ${isOn?'checked':''} ${dis} onchange="curScene().layers['${d.key}']=this.checked;save();render()">
-                  <span class="layer-swatch" style="background:${d.color}"></span>
-                  <div style="min-width:0;flex:1">
-                    <div style="font-size:13px;font-weight:600;color:#0F1A30">${d.name}</div>
-                    <div class="layer-meta-txt" title="${lf ? esc(lf.fileName) : d.fmt}">
-                      ${lf ? `✓ ${esc(lf.fileName)} · ${lf.count}要素 · ${lf.sizeKb}KB` : `未上传（支持 ${d.fmt}，当前用内置默认）`}
-                    </div>
-                  </div>
+
+      ${ed ? `<label class="roster-dropzone" style="margin-bottom:${list.length?'14px':'0'};padding:18px 16px">
+        <input id="inp-free-layers" type="file" multiple accept=".geojson,.json,.zip,.kml,.kmz,.shp,.tif,.tiff,.csv" onchange="handleFreeLayerUpload(this)">
+        <div style="font-size:20px;color:#306AE0;margin-bottom:4px">☁</div>
+        <div style="font-size:13.5px;font-weight:600;color:#306AE0">点击上传专题图层文件（支持单选 / 多选 / .zip 压缩包）</div>
+        <div style="font-size:12px;color:#9AA2B1;margin-top:4px">不限定图层分类与内容，支持 .geojson / .json / .zip / .kml / .shp / .tif / .csv，上传后自动同步追加至考生端「专题图层」</div>
+      </label>` : ''}
+
+      ${list.length ? `
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${list.map(cl => `
+            <div class="layer-upload-row has-file">
+              <div class="layer-upload-left" style="gap:10px">
+                <input type="checkbox" title="考生端默认开启显示" ${cl.visible?'checked':''} ${dis} onchange="toggleCustomLayerVisible('${cl.id}',this.checked)">
+                <span class="layer-swatch" style="background:${cl.color}"></span>
+                <div style="flex:1;min-width:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <input class="input" style="height:28px;width:220px;font-weight:600" ${dis} value="${esc(cl.name)}" oninput="renameCustomLayer('${cl.id}',this.value)" title="考生端「专题图层」显示名称">
+                  <span class="layer-meta-txt">文件：${esc(cl.fileName)} · ${cl.count} 个要素 · ${cl.sizeKb}KB · ${cl.uploadedAt}</span>
                 </div>
-                <div class="layer-upload-actions">
-                  ${ed ? `<label class="layer-file-btn">${lf?'替换':'上传'}
-                    <input data-layer-input="${d.key}" type="file" accept=".geojson,.json,.zip,.tif,.tiff,.shp" onchange="handleSingleLayerUpload('${d.key}',this)">
-                  </label>` : ''}
-                  ${ed && lf ? `<button class="btn btn-text danger" style="height:24px;font-size:11px;padding:0 4px" onclick="removeSceneLayerFile('${d.key}')">移除</button>` : ''}
-                </div>
-              </div>`;
-            }).join('')}
-          </div>
-        </div>`;
-      }).join('')}
+              </div>
+              <div class="layer-upload-actions">
+                <span class="pill pill-green" style="font-size:11px">已同步考生端</span>
+                ${ed ? `<button class="btn btn-text danger" style="height:26px;font-size:12px;padding:0 6px" onclick="removeCustomLayer('${cl.id}')">删除</button>` : ''}
+              </div>
+            </div>`).join('')}
+        </div>` : `<div style="font-size:12.5px;color:#7B8494;padding-top:10px">暂未上传自定义专题图层；考生端当前仅展示内置基础图层，上传任意图层文件后考生端将自动新增对应图层开关。</div>`}
     </div>`;
 }
 
@@ -3623,7 +3615,10 @@ function renderStepScenes(t, ed) {
           <div style="font-size:13px;color:#64748b">
             勾选本场景可供考生调度的应急工作组（已启用 <b>${scGroups.length}</b> / ${pool.length} 组）：
           </div>
-          ${ed ? `<button class="btn btn-primary btn-sm" onclick="openSceneGroupModal()">+ 新增工作组</button>` : ''}
+          ${ed ? `<div style="display:flex;gap:8px;flex-shrink:0">
+            <button class="btn btn-soft btn-sm" onclick="openPresetGroupModal()">+ 添加预设工作组</button>
+            <button class="btn btn-primary btn-sm" onclick="openSceneGroupModal()">+ 新增工作组</button>
+          </div>` : ''}
         </div>
         ${pool.map(g => {
           const on = sc.groupIds.includes(g.id);
@@ -3688,7 +3683,7 @@ function renderStepScenes(t, ed) {
               : `<span class="pill pill-red">红条置顶 ${ev.duration||10}s</span>`;
             return `<div class="tl-event-card ${ev.qtype==='banner'?'banner-evt':''}">
               <div style="flex:1">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px"><strong style="font-size:14px">${esc(ev.title)}</strong>${catPill(ev.cat)}${qtypePill(ev.qtype)}${extraTag}</div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px"><strong style="font-size:14px">${esc(ev.title || ev.cat)}</strong>${ev.title && ev.title !== ev.cat ? catPill(ev.cat) : ''}${qtypePill(ev.qtype)}${extraTag}</div>
                 <div style="font-size:12px;color:#475569;margin-bottom:4px">${esc(ev.stem)}</div>
                 <div style="font-size:11px;color:#64748b">发生位置：${ev.lng}°E, ${ev.lat}°N</div>${renderImgThumbChip(ev)}
               </div>
@@ -3725,10 +3720,6 @@ function renderStepScenes(t, ed) {
             </div>` : ''}
           </div>`;
         }).join('')}
-        ${ed ? `<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid #EBECED">
-          <button class="btn btn-outline btn-sm" onclick="addFromStdScene()">+ 从标准库引入场景</button>
-          <button class="btn btn-outline btn-sm" onclick="openImportSceneJsonModal()">导入单场景 (.json)</button>
-        </div>` : ''}
       </div>
 
       <div class="card card-pad">
@@ -3861,6 +3852,67 @@ function toggleSceneGroup(gid) {
   if (!Array.isArray(sc.groupIds)) sc.groupIds = getSceneGroupPool(sc).map(g => g.id);
   sc.groupIds = sc.groupIds.includes(gid) ? sc.groupIds.filter(x => x !== gid) : [...sc.groupIds, gid];
   save(); render();
+}
+
+function openPresetGroupModal() {
+  const sc = curScene();
+  const pool = getSceneGroupPool(sc);
+  const existingNames = new Set(pool.map(g => g.name));
+  const existingIds = new Set(pool.map(g => g.id));
+  const enabledIds = new Set(Array.isArray(sc.groupIds) ? sc.groupIds : pool.map(g => g.id));
+  const libGroups = ST.groups || [];
+  openModal('从工作组库添加预设工作组', `
+    <div class="notice" style="margin-bottom:12px">勾选需要引入当前场景的预设工作组（来源「场景与事件资源库 → 工作组与指令模板」），引入后可在本场景独立调整经纬度与专属指令。</div>
+    <div style="max-height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:8px">
+      ${libGroups.map((g, idx) => {
+        const inScene = (existingIds.has(g.id) || existingNames.has(g.name)) && enabledIds.has(pool.find(x => x.id === g.id || x.name === g.name)?.id);
+        return `<label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid ${inScene?'#D1FAE5':'#E2E8F0'};background:${inScene?'#F0FDF4':'#FFFFFF'};border-radius:8px;cursor:${inScene?'default':'pointer'}">
+          <input type="checkbox" name="preset-grp-cb" value="${esc(g.id)}" ${inScene?'disabled checked':''} style="margin-top:3px">
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px">
+              <strong style="font-size:13.5px;color:#0F1A30">${esc(g.name)}</strong>
+              <span class="pill pill-blue" style="font-size:11px">${(g.cmds||[]).length} 条指令</span>
+              ${inScene ? '<span class="pill pill-green" style="font-size:11px">当前场景已启用</span>' : ''}
+            </div>
+            <div style="font-size:12px;color:#64748B">${esc(g.duty)}</div>
+          </div>
+        </label>`;
+      }).join('') || `<div class="empty-cell">工作组库暂无预设工作组</div>`}
+    </div>`,
+    `<button class="btn btn-outline" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="commitPresetGroups()">确认添加至本场景</button>`, 'wide');
+}
+
+function commitPresetGroups() {
+  const checked = Array.from(document.querySelectorAll('input[name="preset-grp-cb"]:checked:not(:disabled)')).map(el => el.value);
+  if (!checked.length) return toast('请至少勾选 1 个未启用的预设工作组');
+  const sc = curScene();
+  const list = ensureEditableSceneGroups(sc);
+  const cx = Number(sc.quake?.lng || 117.52), cy = Number(sc.quake?.lat || 39.01);
+  let added = 0;
+  checked.forEach((gid, idx) => {
+    const lib = ST.groups.find(x => x.id === gid);
+    if (!lib) return;
+    let target = list.find(x => x.id === lib.id || x.name === lib.name);
+    if (!target) {
+      const ang = ((list.length + idx) * 1.15);
+      const lng = Number((cx + Math.cos(ang) * 0.045).toFixed(2));
+      const lat = Number((cy + Math.sin(ang) * 0.03).toFixed(2));
+      target = {
+        id: lib.id,
+        name: lib.name,
+        duty: lib.duty,
+        lng, lat,
+        x: Math.max(18, Math.min(82, Math.round(50 + Math.cos(ang) * 24))),
+        y: Math.max(20, Math.min(76, Math.round(50 - Math.sin(ang) * 20))),
+        cmds: [...(lib.cmds || ['执行现场应急处置'])]
+      };
+      list.push(target);
+    }
+    if (!sc.groupIds.includes(target.id)) sc.groupIds.push(target.id);
+    added++;
+  });
+  save(); closeModal(); render();
+  toast(`已添加 ${added} 个预设工作组至当前场景`);
 }
 
 let _scGrpDraft = null;
@@ -4151,7 +4203,7 @@ function renderEventEditorModal(ed, isEdit) {
       <div class="ev-left-col">
         <div class="field"><label>时间轴</label><input class="input" ${dis} value="${esc(d.time)}" oninput="_evDraft.time=this.value"></div>
         <div class="field"><label>事件类型</label>
-          <select class="select" ${dis} onchange="_evDraft.cat=this.value;renderEventEditorModal(${ed},${isEdit})">
+          <select class="select" ${dis} onchange="_evDraft.cat=this.value;_evDraft.title=this.value;renderEventEditorModal(${ed},${isEdit})">
             ${[...EVENT_CATS, '重要指示批示'].map(c => `<option ${d.cat===c?'selected':''}>${c}</option>`).join('')}
           </select>
         </div>
@@ -4185,10 +4237,6 @@ function renderEventEditorModal(ed, isEdit) {
               <span style="font-size:12.5px">${name}</span>
               <span class="ev-qtype-sub">${sub}</span>
             </div>`).join('')}
-        </div>
-        <div class="field" style="margin-bottom:10px">
-          <label>事件标题<span class="req">*</span></label>
-          <input class="input" ${dis} placeholder="请输入事件标题，如：燃气管道破裂泄漏处置" value="${esc(d.title)}" oninput="_evDraft.title=this.value">
         </div>
         <div class="field">
           <label>题干<span class="req">*</span></label>
@@ -4323,7 +4371,8 @@ function setEvRefStdGroup(gid, gi, ed, isEdit) {
 }
 
 function commitEventDraft(isEdit) {
-  if (!_evDraft.title.trim() || !_evDraft.stem.trim()) return toast('请填写事件标题与题干');
+  if (!_evDraft.stem.trim()) return toast('请填写题干内容');
+  _evDraft.title = _evDraft.cat || '指挥指令';
   if (_evDraft.qtype === 'choice' && (!(_evDraft.answer || []).length)) return toast('请勾选至少 1 个正确答案');
   if (_evDraft.qtype === 'open' && !(_evDraft.refAnswer || '').trim()) return toast('开放题请填写标准答案');
   if (_evDraft.qtype === 'gis') {
@@ -4671,7 +4720,7 @@ function evaluatePublishChecks(t) {
   return [
     { name: '1. 场次基本信息', ok: !!(t.name && t.start && t.end), detail: `${t.region} · ${t.start} 至 ${t.end}`, step: 0 },
     { name: '2. 参赛人员名单', ok: teams.length >= 1 && missingCap.length === 0, detail: !teams.length ? '尚未配置任何参赛队伍' : (missingCap.length ? `以下队伍未指定队长：${missingCap.map(x=>x.unit).join('、')}` : `已配置 ${teams.length} 支参赛队伍（队长 ${teams.length} 人，队员 ${memberCnt} 人）`), step: 1 },
-    { name: '3. 多场景 4 大 Tab 完整性', ok: t.scenes.length > 0 && sceneIssues.length === 0, detail: sceneIssues.length ? sceneIssues.join('；') : `共 ${t.scenes.length} 个大场景、${evs.length} 道考核题，已上传自定义专题图层 ${t.scenes.reduce((s,x)=>s+Object.keys(x.layerFiles||{}).length,0)} 个`, step: 2 },
+    { name: '3. 多场景 4 大 Tab 完整性', ok: t.scenes.length > 0 && sceneIssues.length === 0, detail: sceneIssues.length ? sceneIssues.join('；') : `共 ${t.scenes.length} 个大场景、${evs.length} 道考核题，已上传自定义专题图层 ${t.scenes.reduce((s,x)=>s+(x.customLayers||[]).length,0)} 个`, step: 2 },
     { name: '4. 技能测试题库配置', ok: skillIssues.length === 0, detail: skillIssues.length ? skillIssues.join('；') : `已配置 ${t.skillQuestions.length} 道技能测试题（合计 ${skillSum} 分）`, step: 2 },
     { name: '5. 标准答案完整性（含GIS点面与小组指令）', ok: ansIssues.length === 0, detail: ansIssues.length ? ansIssues.join('；') : `全部 ${evs.length + t.skillQuestions.length} 道题标准答案、GIS 参考图形与执行小组指令齐全`, step: 3 },
     { name: '6. 评分方案总分合计', ok: totalSum > 0 && zeroScoreItems.length === 0, detail: zeroScoreItems.length ? `以下题目分值须大于 0：${zeroScoreItems.join('、')}` : `场景 ${sceneSum} 分 + 技能 ${skillSum} 分 = 总分合计 ${totalSum} 分`, step: 4 }
@@ -4720,11 +4769,10 @@ function renderMonitorPage() {
       <select class="select" onchange="ST.monitorFilters.state=this.value;render()"><option value="">全部状态</option>${['作答中','已交卷','未登录'].map(s=>`<option ${mf.state===s?'selected':''}>${s}</option>`).join('')}</select>
     </div>
     <div class="card"><div class="table-wrap"><table>
-      <thead><tr><th>考生姓名</th><th>代表省局</th><th>当前场景</th><th>进度</th><th>剩余时间</th><th>状态</th><th>交卷时间</th><th>操作</th></tr></thead>
+      <thead><tr><th>考生姓名</th><th>代表省局</th><th>当前场景</th><th>进度</th><th>状态</th><th>交卷时间</th></tr></thead>
       <tbody>${shown.map(m => `<tr><td style="font-weight:600">${esc(m.name)}</td><td>${esc(m.unit)}</td><td>${esc(m.scene)}</td>
         <td><span class="prog-bar"><i style="width:${Math.round(m.cur*100/Math.max(1,m.total))}%"></i></span> <span style="font-size:12px">${m.cur}/${m.total}</span></td>
-        <td>${esc(m.left)}</td><td><span class="pill ${m.state==='已交卷'?'pill-green':m.state==='作答中'?'pill-orange':'pill-gray'}">${esc(m.state)}</span></td><td>${esc(m.submitAt)}</td>
-        <td><button class="btn btn-text" onclick="toast('${esc(m.name)} 轨迹正常')">轨迹</button>${m.state==='作答中'&&t.status==='考试中'?`<button class="btn btn-text danger" onclick="forceSubmitOne('${m.pid}')">强制收卷</button>`:''}</td></tr>`).join('') || `<tr><td colspan="8" class="empty-cell">暂无记录</td></tr>`}</tbody>
+        <td><span class="pill ${m.state==='已交卷'?'pill-green':m.state==='作答中'?'pill-orange':'pill-gray'}">${esc(m.state)}</span></td><td>${esc(m.submitAt)}</td></tr>`).join('') || `<tr><td colspan="6" class="empty-cell">暂无记录</td></tr>`}</tbody>
     </table></div></div>`;
 }
 function forceSubmitOne(pid) { const m = (getTask().monitor||[]).find(x=>x.pid===pid); if (m) { m.state='已交卷'; m.left='—'; m.submitAt=new Date().toTimeString().slice(0,8); save(); render(); toast(`已强制收卷：${m.name}`); } }

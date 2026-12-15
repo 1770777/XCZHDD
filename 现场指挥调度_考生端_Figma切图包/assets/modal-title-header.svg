@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="30" viewBox="0 0 400 30" fill="none" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="mtOuter" x1="200" y1="0" x2="200" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1254A5" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0FA0D5"/>
+    </linearGradient>
+    <linearGradient id="mtInner" x1="200" y1="-3" x2="200" y2="25" gradientUnits="userSpaceOnUse">
+      <stop offset="0.16" stop-color="#1254A5" stop-opacity="0"/>
+      <stop offset="1" stop-color="#159AFF"/>
+    </linearGradient>
+    <linearGradient id="mtBeam" x1="0" y1="20" x2="400" y2="20" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8AC4FF" stop-opacity="0"/>
+      <stop offset="0.25" stop-color="#8AC4FF"/>
+      <stop offset="0.4" stop-color="#8AC4FF"/>
+      <stop offset="0.5" stop-color="#EAF4FF"/>
+      <stop offset="0.6" stop-color="#8AC4FF"/>
+      <stop offset="0.75" stop-color="#8AC4FF"/>
+      <stop offset="1" stop-color="#8AC4FF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="mtGlow" cx="200" cy="26" r="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8FCEFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#159AFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path d="M65 0H335L300 28H100L65 0Z" fill="url(#mtOuter)" fill-opacity="0.45"/>
+  <path d="M71 1H329L299 25H101L71 1Z" fill="url(#mtInner)" fill-opacity="0.82"/>
+  <ellipse cx="200" cy="24" rx="95" ry="6" fill="url(#mtGlow)"/>
+  <path d="M0 12L80 12L100 28H300L320 12L400 12" stroke="url(#mtBeam)" stroke-width="1.2"/>
+</svg>

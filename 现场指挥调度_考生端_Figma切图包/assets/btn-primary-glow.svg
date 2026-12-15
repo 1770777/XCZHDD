@@ -1,0 +1,18 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="98" height="30" viewBox="0 0 98 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Mask group">
+<mask id="mask0_0_36" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="0" y="0" width="98" height="30">
+<g id="Group">
+<path id="Vector" d="M0 4L3.97895 0H94.0211L98 4V26L94.0211 30H3.97895L0 26V4Z" fill="white"/>
+</g>
+</mask>
+<g mask="url(#mask0_0_36)">
+<path id="Vector_2" d="M209 -38L174 30M205 -38L170 30M201 -38L166 30M197 -38L162 30M193 -38L158 30M188 -38L153 30M184 -38L149 30M180 -38L145 30M176 -38L141 30M172 -38L137 30M168 -38L133 30M164 -38L129 30M160 -38L125 30M156 -38L121 30M152 -38L117 30M147 -38L112 30M143 -38L108 30M139 -38L104 30M135 -38L100 30M131 -38L96 30M127 -38L92 30M123 -38L88 30M119 -38L84 30M115 -38L80 30M111 -38L76 30M106 -38L71 30M102 -38L67 30M98 -38L63 30M94 -38L59 30M90 -38L55 30M86 -38L51 30M82 -38L47 30M78 -38L43 30M74 -38L39 30M70 -38L35 30M65 -38L30 30M61 -38L26 30M57 -38L22 30M53 -38L18 30M49 -38L14 30M45 -38L10 30M41 -38L6 30M37 -38L2 30M33 -38L-2 30M29 -38L-6 30M24 -38L-11 30M20 -38L-15 30M16 -38L-19 30M12 -38L-23 30M8 -38L-27 30" stroke="url(#paint0_linear_0_36)"/>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_36" x1="50" y1="1.72434e-06" x2="50" y2="30" gradientUnits="userSpaceOnUse">
+<stop stop-color="#071629" stop-opacity="0"/>
+<stop offset="1" stop-color="#368DE2" stop-opacity="0.1"/>
+</linearGradient>
+</defs>
+</svg>

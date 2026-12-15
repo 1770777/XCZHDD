@@ -1,0 +1,28 @@
+/* ==========================================================================
+   现场指挥调度 · 考生端（官方 Figma v2.0 精确色值版）— 线上切图 URL 替换片段
+   将 assets/ 目录上传至静态目录或 CDN 后，用本段 :root 覆盖到样式末尾即可。
+========================================================================== */
+:root {
+  --asset-frame-left:         url("./assets/frame-left.svg");
+  --asset-frame-right:        url("./assets/frame-right.svg");
+  --asset-frame-bottom:       url("./assets/frame-bottom.svg");
+  --asset-header-3d-logo:     url("./assets/header-3d-logo.png");
+  --asset-header-frame-bg:    url("./assets/header-frame-bg.svg");
+  --asset-header-clock:       url("./assets/header-clock-icon.svg");
+  --asset-btn-glass:          url("./assets/btn-glass-bg.svg");
+  --asset-btn-primary-glow:   url("./assets/btn-primary-glow.svg");
+  --asset-btn-secondary-bg:   url("./assets/btn-secondary-bg.svg");
+  --asset-quake-bg:           url("./assets/quake-card-bg.svg");
+  --asset-panel-title-bar:    url("./assets/panel-title-bar.svg");
+  --asset-fac-hospital:       url("./assets/fac-icon-hospital.svg");
+  --asset-fac-school:         url("./assets/fac-icon-school.svg");
+  --asset-fac-railway:        url("./assets/fac-icon-railway.svg");
+  --asset-fac-bridge:         url("./assets/fac-icon-bridge.svg");
+  --asset-fac-reservoir:      url("./assets/fac-icon-reservoir.svg");
+  --asset-fac-pipeline:       url("./assets/fac-icon-pipeline.svg");
+  --asset-event-3d-icon:      url("./assets/event-3d-icon.png");
+  --asset-banner-bell:        url("./assets/banner-bell.svg");
+  --asset-modal-bg:           url("./assets/modal-bg.svg");
+  --asset-modal-title-header: url("./assets/modal-title-header.svg");
+  --asset-modal-close:        url("./assets/modal-close.svg");
+}
